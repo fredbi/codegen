@@ -1,9 +1,10 @@
 > [!NOTE]
 > Last revision: 2026-08-16
+> Archived: 2026-12-08 — OverlayFS, OpaqueFS, MapFS and MustSub released in go-openapi/swag/fileutils (v0.29.x).
 
 # What templates-repo needs from `go-openapi/swag/fileutils`
 
-Context document for [templates-repo-v2.md](templates-repo-v2.md). Supersedes the earlier `overlayfs-fix.md`, which
+Context document for [templates-repo-v2.md](../templates-repo-v2.md). Supersedes the earlier `overlayfs-fix.md`, which
 audited the wrong code base.
 
 Target: `/home/fred/src/github.com/go-openapi/swag/fileutils` — where FS changes land from now on.

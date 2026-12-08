@@ -1,9 +1,10 @@
 > [!NOTE]
 > Last revision: 2026-08-16 (r3 — overlay composition adopted and validated; only the package name is still open)
+> Archived: 2026-12-08 — API built and released from v0.0.2; package name settled as repo.
 
 # templates-repo v2: proposed API
 
-Design document for [templates-repo-v2.md](templates-repo-v2.md). Findings referenced as "v1 §n" / "v2 §n" point to
+Design document for [templates-repo-v2.md](../templates-repo-v2.md). Findings referenced as "v1 §n" / "v2 §n" point to
 [templates-repo-audit.md](templates-repo-audit.md). The OverlayFS question has its own note:
 [templates-repo-fileutils.md](templates-repo-fileutils.md).
 

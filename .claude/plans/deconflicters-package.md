@@ -1,5 +1,6 @@
 > [!NOTE]
-> Last revision: 2026-08-23. Nothing implemented; this is for review.
+> Last revision: 2026-12-08 (status review: still for review, nothing implemented). Stream 6 of
+> [codegen-roadmap.md](codegen-roadmap.md).
 
 # A deconflicters package for codegen
 
@@ -21,6 +22,11 @@ The survey of what go-swagger does today, with file and line for each mechanism,
 The short version: nine mechanisms, one of which (`ensureDedupedImports`) refuses rather than renames, one of which
 (`x-go-name`) lets the author decide, two of which do not actually deconflict, and a numeric fallback that produces
 `operTimeout111` on the third collision.
+
+Since the survey (go-swagger 939470958, 2026-08-23): go-swagger moved its package-name helpers into
+`generator/internal/pkgnames` (`deconflict.go`, `imports.go`, `principal.go`) in 418e80c69, 2026-12-06. That gathers
+the package-level mechanisms of the survey in one place; the survey's file and line references for them are stale.
+Re-read that package before drafting the API.
 
 ## Settled ground
 

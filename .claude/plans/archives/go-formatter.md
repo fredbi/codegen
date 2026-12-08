@@ -1,5 +1,6 @@
 > [!NOTE]
 > Last revision: 2026-08-22 (rev 8, shipped; genapp ported on top)
+> Archived: 2026-12-08 — shipped in 54b3796; adopted by go-swagger master in #3546; --with-custom-formatter deprecated there.
 
 # Go formatter for generated code
 
@@ -79,10 +80,10 @@ Three questions from the annotations, now answered by measurement:
    * ✅ package doc stating plainly that imports are never resolved, and why
    * ✅ `enable/gofumpt` doc showing the blank import
    * 📝 a note for go-swagger on retiring `--with-custom-formatter` — belongs to the adoption, see
-     [codegen-roadmap.md](codegen-roadmap.md)
+     [codegen-roadmap.md](../codegen-roadmap.md)
 
 7. ✅ Shipped as `54b3796`, with `e0dc25d` (genapp) and `7aa49b3` (prose) on top. What comes next for
-   the repository is planned in [codegen-roadmap.md](codegen-roadmap.md).
+   the repository is planned in [codegen-roadmap.md](../codegen-roadmap.md).
 
 ## Actions
 
