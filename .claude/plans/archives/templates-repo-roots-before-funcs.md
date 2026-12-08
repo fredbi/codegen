@@ -1,5 +1,6 @@
 > [!NOTE]
 > Last revision: 2026-09-13 (implemented)
+> Archived: 2026-12-08 — shipped in 6bebcd0, released v0.0.3.
 
 # templates-repo: apply roots before the func map is required
 

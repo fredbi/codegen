@@ -1,10 +1,11 @@
 > [!NOTE]
 > Last revision: 2026-08-16 (r3 - built)
+> Archived: 2026-12-08 — internal/cover built; prototype defects 8-11 fixed (Profile.Flush(w), CR-aware line table).
 
 # Template coverage: the `cover` package
 
-Plan for the coverage work. Sibling of [templates-repo-document.md](templates-repo-document.md), under
-[templates-repo-v2.md](templates-repo-v2.md).
+Plan for the coverage work. Sibling of [templates-repo-document.md](../templates-repo-document.md), under
+[templates-repo-v2.md](../templates-repo-v2.md).
 
 ## Summary
 

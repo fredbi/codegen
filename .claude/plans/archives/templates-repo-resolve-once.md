@@ -1,9 +1,10 @@
 > [!NOTE]
 > Last revision: 2026-08-17 (r3 - one pass)
+> Archived: 2026-12-08 — landed in go-swagger master with #3545; --allow-template-override is a deprecated no-op.
 
 # Resolve once: go-swagger stops deciding where a template comes from at render time
 
-Plan for the go-swagger side, under [templates-repo-v2.md](templates-repo-v2.md). Nothing here changes
+Plan for the go-swagger side, under [templates-repo-v2.md](../templates-repo-v2.md). Nothing here changes
 `go-openapi/codegen`; it is all in the `feat/new-templates-repo` worktree.
 
 ## Summary

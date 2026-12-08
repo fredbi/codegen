@@ -1,9 +1,10 @@
 > [!NOTE]
 > Last revision: 2026-08-16
+> Archived: 2026-12-08 — v1 deleted by the v2 port; the v2 defects were designed away (see templates-repo-v2.md).
 
 # templates-repo: audit of the current implementation (and v2 carry-overs)
 
-Context document for [templates-repo-v2.md](templates-repo-v2.md).
+Context document for [templates-repo-v2.md](../templates-repo-v2.md).
 
 ## Scope
 

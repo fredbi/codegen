@@ -1,9 +1,9 @@
 > [!NOTE]
-> Last revision: 2026-08-16 (r4 - the fold is in)
+> Last revision: 2026-12-08 (r5 - status review: root reads and weighing shipped; fixture, layout and one gap left)
 
 # The `document` package: analysing templates rather than compiling them
 
-Plan for the analysis work, split out of [templates-repo-docs.md](templates-repo-docs.md), which covers the
+Plan for the analysis work, split out of [templates-repo-docs.md](archives/templates-repo-docs.md), which covers the
 documentation that is already built.
 
 ## Summary
@@ -52,12 +52,13 @@ otherwise work.
       61 of the 144 go-swagger templates are in one
    3. ✅ no special case for a macro: it is folded against its own data like everything else, which is exactly what
       its caller rebases
-3. 📝 🔍 Root access
+3. ✅ Root access — `RootReads` in `reports.Documentation`, rendered as "Reaches back to the root of its own data"
    > `{{ $.Foo }}` reads the data the template was *executed* on. In a called template that is the argument it was
    > handed, not the outermost data, so root access rebases like everything else. Worth reporting on its own, because
    > a macro reaching past its argument is a coupling its signature does not show.
-4. 📝 🎨 Presentation
-   1. 📝 group or fold a large field set - the median template reads 7 fields, the largest reads 126
+4. ⏳ 🎨 Presentation
+   1. ✅ group or fold a large field set - the median template reads 7 fields, the largest reads 126. `weigh` in
+      `reports/dump.go` reduces the paths to the fields they hang from, heaviest first
    2. 📝 a layout for the doc site, with whatever front matter it wants
 5. ♥️ Desirable, not now
    * **warn in the document when a func map shadows a builtin.** Calling it is reported as a dependency already, but
@@ -66,15 +67,19 @@ otherwise work.
      is where static analysis stops, rather than leaving the reader to infer it
    * templates that read a field no other template reads, which usually means a typo
    * templates no top-level template reaches, transitively - dead templates
-   * a check that the committed document is current, run in CI
+   * a check that the committed document is current, run in CI. Carried over from the archived
+     [templates-repo-docs.md](archives/templates-repo-docs.md) ("Where does the document go?"): a generate step that
+     keeps a TEMPLATES.md next to the templates, which is what makes reproducibility pay
 
 ## Actions
 
-Step 1 is in, bar its fixture. On the go-swagger set the pipeline reports 1950 reads, 65 root reads, 312 calls and 66
-accesses it could not place, in a document of 89 KB that is identical run to run.
+### Left (2026-12-08)
 
-Next is step 2, the transitive contract, whose one hard part is rebasing a callee's paths onto each call site and
-detecting the cycles the schema templates contain.
+1. 📝 🏁 The corpus as a fixture (step 1.4), shared with the corpus test planned in
+   [templates-repo-v2.md](templates-repo-v2.md). The r4 measurements (1950 reads, 65 root reads, 312 calls, 66 unplaced,
+   89 KB) become assertions
+2. 📝 🎨 A layout for the doc site (step 4.2)
+3. 📝 Join the branches of an assignment (known gap 3), so `{{ $x = .Foo }}` inside an `if` reaches past the block
 
 ## Appendix - known gaps
 

@@ -1,9 +1,10 @@
 > [!NOTE]
 > Last revision: 2026-08-18 (r5 - composition built; go-swagger paused for a funcmap refactor)
+> Archived: 2026-12-08 — keys, resolution, Rebase/Merge/Coalesce built and released.
 
 # One address space: paths, keys, and composable repositories
 
-Plan for the next round on `go-openapi/codegen/templates-repo`, under [templates-repo-v2.md](templates-repo-v2.md).
+Plan for the next round on `go-openapi/codegen/templates-repo`, under [templates-repo-v2.md](../templates-repo-v2.md).
 Nothing here is built yet.
 
 ## Summary

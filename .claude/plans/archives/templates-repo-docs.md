@@ -1,9 +1,10 @@
 > [!NOTE]
 > Last revision: 2026-08-16 (r2 - ported, with your decisions on the API shape)
+> Archived: 2026-12-08 — Dump and Documentation ported; data contract rendered by reports; the TEMPLATES.md question moved to templates-repo-document.md.
 
 # Template documentation: what the prototype does, and what to port
 
-Context document for [templates-repo-v2.md](templates-repo-v2.md).
+Context document for [templates-repo-v2.md](../templates-repo-v2.md).
 
 Subject: `Repository.Dump`, `parseCommentsFor`, `findRootComment` and `markdownTemplate` in
 `/home/fred/src/github.com/fredbi/core/codegen/templates-repo`.

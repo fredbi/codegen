@@ -1,5 +1,6 @@
 > [!NOTE]
 > Last revision: 2026-08-24 (implemented, on branch `rooted-gen`)
+> Archived: 2026-12-08 — shipped in 0b48dbc (#35); the FromDir hardening note moved to codegen-roadmap.md.
 
 # Rooted generation: confine what genapp writes
 

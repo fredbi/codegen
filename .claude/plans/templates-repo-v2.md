@@ -1,5 +1,5 @@
 > [!NOTE]
-> Last revision: 2026-08-17 (r4 - scoping by roots)
+> Last revision: 2026-12-08 (r5 - status review: released since v0.0.2, adopted by go-swagger master; two tests left)
 
 # templates-repo v2: immutable repository with a cloning builder
 
@@ -20,12 +20,12 @@ The current v1 code is a surface adaptation of go-swagger's `generator/template_
 adds real features (overlays, docstrings, coverage instrumentation), but it trades v1's "override contaminates everyone"
 for "override is silently ignored", and its `Clone` panics.
 
-* Full findings, with reproductions: [templates-repo-audit.md](templates-repo-audit.md)
-* Proposed API, with the rationale behind each decision: [templates-repo-v2-api.md](templates-repo-v2-api.md)
-* What the FS layer still needs: [templates-repo-fileutils.md](templates-repo-fileutils.md)
-* The documentation feature, analysed: [templates-repo-docs.md](templates-repo-docs.md)
+* Full findings, with reproductions: [templates-repo-audit.md](archives/templates-repo-audit.md)
+* Proposed API, with the rationale behind each decision: [templates-repo-v2-api.md](archives/templates-repo-v2-api.md)
+* What the FS layer still needs: [templates-repo-fileutils.md](archives/templates-repo-fileutils.md)
+* The documentation feature, analysed: [templates-repo-docs.md](archives/templates-repo-docs.md)
 * Template analysis, planned: [templates-repo-document.md](templates-repo-document.md)
-* Template coverage, planned: [templates-repo-cover.md](templates-repo-cover.md)
+* Template coverage, planned: [templates-repo-cover.md](archives/templates-repo-cover.md)
 
 Reference implementation to port from: `/home/fred/src/github.com/fredbi/core/codegen/templates-repo`.
 
@@ -48,49 +48,49 @@ The short version of what the API has to solve:
    5. ✅ Naming: per-segment mangling with the `mangling` package next door, no override hook
    6. ✅ `Get` returns our own `Template` value type — `Name` / `Execute`, nothing else
    7. ⛔ Package name stays `repo`, directory stays `templates-repo`
-3. ⏳ Port the implementation into `go-openapi/codegen/templates-repo` against the agreed API
+3. ✅ Port the implementation into `go-openapi/codegen/templates-repo` against the agreed API
    1. ✅ Sources (`FromFS` / `FromDir` / `FromTemplate`), mount points, options, error-returning constructors
    2. ✅ Naming contract + `Template` wrapper
    3. ✅ Build pipeline: parse into one shared namespace, check dependencies, seal
    4. ✅ `Clone`
    5. ✅ `Dump`, `Documentation` and the docstrings that feed them
    6. ✅ `WithRoots`, scoping a repository to the templates one generation target executes
-4. 📝 🏁 Test suite targeting the failure modes the audit found, not just line coverage
-   * 📝 override after build actually reaches every dependent (v1 §1, v2 §1)
-   * 📝 clone isolation of an *existing* name, both directions (v1 §2)
-   * 📝 concurrent `Get` + `Clone` under `-race` (v1 §3, v2 §6)
-   * 📝 naming: nested paths, `\` normalization, mount points, the go-swagger corpus as a golden set
-   * 📝 deterministic build: same sources twice → identical namespace (v1 §11, v2 §7)
-5. 📝 📚 Documentation: package doc, naming contract, concurrency contract, migration note for go-swagger
-6. 📝 Prepare for release: `-race`, lint, coverage, commit message
+4. ⏳ 🏁 Test suite targeting the failure modes the audit found, not just line coverage
+   * 📝 deterministic build: same sources twice → identical namespace (v1 §11, v2 §7). No test pins it today
+   * 📝 the go-swagger corpus as a golden set for naming and the dependency graph. Still guarded by probes, not CI
+   * ✅ override after build reaches every dependent (v1 §1, v2 §1) — `TestOverride`
+   * ✅ clone isolation of an *existing* name, both directions (v1 §2) — `TestCloneIsolation`
+   * ✅ concurrent `Get` + `Clone` under `-race` (v1 §3, v2 §6) — `TestConcurrency`, `TestCoverageConcurrent`
+   * ✅ naming: nested paths, `\` normalization, mount points — `TestSeparators`, `TestTemplateName`, `TestNameOf`
+5. ✅ 📚 Documentation: package doc, naming contract, concurrency contract — `templates-repo/README.md` (497 lines)
+   * ⛔ migration note for go-swagger: superseded by go-swagger's own "Migrate to v0.37.0" page (#3561)
+6. ✅ Released: v0.0.2 (2026-09-03) through v0.0.10 (2026-12-07)
 7. ⏳ 🔍 Template analysis in an internal package, run just in time —
    [templates-repo-document.md](templates-repo-document.md)
-8. ⏳ 🧪 Coverage instrumentation, rebuilt around a line model — [templates-repo-cover.md](templates-repo-cover.md)
-9. ✅ `go-openapi/swag/fileutils`, the FS side — see [templates-repo-fileutils.md](templates-repo-fileutils.md)
+8. ✅ 🧪 Coverage instrumentation, rebuilt around a line model — [templates-repo-cover.md](archives/templates-repo-cover.md)
+9. ✅ `go-openapi/swag/fileutils`, the FS side — see [templates-repo-fileutils.md](archives/templates-repo-fileutils.md)
    1. ✅ `NewOverlayFS` takes varargs
    2. ✅ `MapFS` + `FromRawMap`, written from scratch, 100% covered
    3. ✅ `MustSub`, for a directory that is a constant of the program
    4. ⛔ `Glob` — `fs.Glob` already resolves through `ReadDir`; not needed
-   5. ⛔ landing the files — they stay untracked until the wiring around these utilities settles.
-      The port cannot import a released version of them before that
-10. 📝 go-swagger side, later: move the `file-paths` defaults out of Go code into an embedded `file-paths/` folder, so
-   the config-driven overrides become a plain overlay layer instead of a special case
+   5. ✅ landed and released in `swag/fileutils` v0.29.x
+10. ✅ go-swagger side: the path templates live as one file each under an embedded `paths/` tree, mounted as their own
+   source — [templates-repo-resolve-once.md](archives/templates-repo-resolve-once.md) step 1
 11. ✅ go-swagger side: the roots of a run derived from the `Source` of its sections, handed to `WithRoots` in
    `loadTemplates`. A real client run holds 74 of the 210 templates shipped, a server run 101
+12. ✅ go-swagger adoption: master uses the repository since #3545 (not yet in a go-swagger release; last tag v0.36.8)
 
 ## Actions
 
-### Now: step 3.5 and step 4
+### Left (2026-12-08)
 
-The core of the port is in and green. What is left before it is a finished component:
-
-1. ✅ `Dump` and `Documentation` — see [templates-repo-docs.md](templates-repo-docs.md). Three questions are still
-   open there, none of them blocking: whether a defines-only asset should appear under its own empty name, how much
-   template source belongs in the document, and whether this becomes a generated TEMPLATES.md that CI checks
-2. 🏁 Fill the coverage gaps at 94.4%: the error paths of `readFS`, `graft` and `Clone`
-3. 🏁 A fixture-based corpus test, so the go-swagger naming and dependency graph is guarded in CI rather than by a
-   throwaway probe
-4. 📚 Package doc is written; still to write is the migration note for go-swagger
+1. 📝 🏁 A determinism test: build the same sources twice, in different `FromFS` orders where the order is not meant
+   to matter, and compare `Names`, keys and `Dump` output byte for byte
+2. 📝 🏁 A fixture-based corpus test, so the go-swagger naming and dependency graph is guarded in CI. The corpus lives
+   in go-swagger, so the fixture is a snapshot copied here, with its own `go.mod` if it needs one
+   (see the "testdata as its own module" rule)
+3. 🏁 Coverage stands at 93.8% (`templates-repo`), 89.7% (`internal/cover`), 97.8% (`internal/document`), 98.2%
+   (`reports`). r4 named the error paths of `readFS` and `Clone` as the gaps; not rechecked since
 
 ### Settled: package name
 
@@ -104,7 +104,7 @@ v1 §14 was overstated: Go does not require one when the last path element diffe
    * 19 findings on v1, 12 on v2, criticals reproduced by execution rather than asserted
    * confirmed the two code bases fail the override use case in opposite but equally fatal ways
 2. ✅ API design (2026-08-16) ⭐⭐
-   * [templates-repo-v2-api.md](templates-repo-v2-api.md) — sealed repository, ordered sources, `Clone` rebuilds
+   * [templates-repo-v2-api.md](archives/templates-repo-v2-api.md) — sealed repository, ordered sources, `Clone` rebuilds
    * one load-bearing consequence: retaining *sources* instead of compiled state removes the deep-clone problem
      entirely, rather than solving it
    * ✅ naming decision validated against the real corpus: per-segment mangling reproduces legacy `swag.ToJSONName`
@@ -121,7 +121,7 @@ v1 §14 was overstated: Go does not require one when the last path element diffe
      rescanned per `ReadDir`, names validated rather than mangled, separators never translated, reads isolated
    * ✅ `MustSub` for constant directories, `fs.Sub` kept for outside input
    * every file in the FS set at 100% statement coverage, package at 98.1%, `-race` green, lint clean
-4. ⏳ Port, core done (2026-08-16) ⭐⭐⭐
+4. ✅ Port, core done (2026-08-16) ⭐⭐⭐
    * v1 deleted, 8 new files: sources, options, naming, template, repository, dependencies, errors, package doc
    * 94.4% coverage, `-race` green, `golangci-lint` 0 issues
    * ✅ **the dependency-resolution machinery is gone.** Parsing every asset into one shared namespace makes an
@@ -163,7 +163,7 @@ v1 §14 was overstated: Go does not require one when the last path element diffe
 ## Appendix — ✅ settled design questions
 
 Your answers, kept for the record. What each one turned into is in
-[templates-repo-v2-api.md](templates-repo-v2-api.md).
+[templates-repo-v2-api.md](archives/templates-repo-v2-api.md).
 
 ### Round 1
 
@@ -229,7 +229,7 @@ Your answers, kept for the record. What each one turned into is in
 
    → API doc §2. ✅ built on OverlayFS after all, once fixed: precedence is the caller's, expressed as overlay layers on
    *paths*; placement is the repository's, expressed as mount points. `FromTemplate` stays as the one name-level
-   override. Validated on the real go-swagger tree — see [templates-repo-fileutils.md](templates-repo-fileutils.md).
+   override. Validated on the real go-swagger tree — see [templates-repo-fileutils.md](archives/templates-repo-fileutils.md).
 
 5. **What is the concurrency contract we advertise?**
 

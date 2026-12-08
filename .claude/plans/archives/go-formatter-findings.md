@@ -1,5 +1,6 @@
 > [!NOTE]
 > Companion note to `go-formatter.md`. Measurements taken 2026-08-21 against x/tools v0.49.0 and gofumpt v0.11.0.
+> Archived: 2026-12-08 — companion of go-formatter.md, archived with it.
 
 # What the current formatter does, measured
 
