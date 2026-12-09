@@ -13,14 +13,17 @@ import (
 // SymbolKind is the kind of an exported symbol.
 type SymbolKind uint8
 
-// Kinds of symbols. [SymbolField] and some [SymbolType] entries come from [Entry] methods, not from the package scope.
+// Kinds of symbols. The kinds from [SymbolField] on, and some [SymbolType] entries, come from [Entry] methods,
+// not from the package scope.
 const (
 	SymbolNone SymbolKind = iota
 	SymbolConst
 	SymbolVar
 	SymbolType
 	SymbolFunc
-	SymbolField
+	SymbolField  // a struct field, from [Entry.Field]
+	SymbolMethod // a method bound to a value, from [Entry.Method]
+	SymbolValue  // a result, from [Entry.Call]
 )
 
 func (k SymbolKind) String() string {
@@ -35,6 +38,10 @@ func (k SymbolKind) String() string {
 		return "func"
 	case SymbolField:
 		return "field"
+	case SymbolMethod:
+		return "method"
+	case SymbolValue:
+		return "value"
 	case SymbolNone:
 		return "none"
 	default:

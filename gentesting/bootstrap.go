@@ -51,7 +51,7 @@ func bootstrap(pkgs []*Package) ([]byte, error) {
 				expr = "reflect.TypeFor[" + ref + "]()"
 			case SymbolVar:
 				expr = "&" + ref
-			case SymbolConst, SymbolFunc, SymbolNone, SymbolField:
+			case SymbolConst, SymbolFunc, SymbolNone, SymbolField, SymbolMethod, SymbolValue:
 			}
 
 			bp.Entries = append(bp.Entries, bootstrapEntry{Name: s.Name, Expr: expr})
