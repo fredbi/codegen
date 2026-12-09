@@ -107,7 +107,7 @@ func TestHostModuleRoot(t *testing.T) {
 	root, err := hostModuleRoot()
 	require.NoError(t, err)
 	assert.FileExists(t, filepath.Join(root, "go.mod"))
-	assert.FileExists(t, filepath.Join(root, "gentesting", "pin.go"), "the module of the working directory")
+	assert.FileExists(t, filepath.Join(root, "pin.go"), "the module of the working directory")
 }
 
 func TestReadTargetModFile(t *testing.T) {
