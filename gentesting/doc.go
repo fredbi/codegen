@@ -14,6 +14,11 @@
 // [As] returns it as a type the test binary knows, usually an interface, and the test calls it in plain Go.
 // [Entry.Value], [Entry.Type], [Symbol.Object] and [Package.Types] give the raw [reflect] and [go/types] views.
 //
+// A [Model] checks the contract of a generated model type: [Model.Accepts], [Model.Rejects], [Model.RoundTrips]
+// and [Model.Marshals] decode a JSON document into a new value, call the [Validator], and encode it back.
+// The validator and the [ErrorMatcher] values plug in what the generated code validates with,
+// such as a Validate(strfmt.Registry) method and its error codes.
+//
 // A plugin loads only when the packages it shares with the test binary have the same versions on both sides.
 // When the generated code has its own go.mod, call [PinHostVersions] before go mod tidy.
 //
