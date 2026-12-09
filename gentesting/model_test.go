@@ -54,65 +54,66 @@ func validateCtx(e gentesting.Entry) error {
 func TestModelContract(t *testing.T) {
 	pkg := generatedPackage(t)
 	entry := lookup(t, pkg, "Model")
-	m := gentesting.NewModel(t, entry, gentesting.WithValidator(validateCtx))
+	m := gentesting.NewModel(entry, gentesting.WithValidator(validateCtx))
 
 	const full = `{"a":[1,2],"b":"x","d":{"X":0,"Y":{"Z":""},"XY":""}}`
 
 	t.Run("holds", func(t *testing.T) {
-		assert.True(t, m.Accepts(`{"b":"x"}`))
-		assert.True(t, m.Rejects(`{}`, gentesting.AtValidate(), gentesting.ErrorContains("b is required")))
-		assert.True(t, m.Rejects(`{"a":"not an array"}`, gentesting.AtDecode()))
-		assert.True(t, m.RoundTrips(full))
-		assert.True(t, m.Marshals(`{"b":"x"}`, `{"b":"x","d":{"X":0,"Y":{"Z":""},"XY":""}}`))
+		assert.True(t, m.Accepts(t, `{"b":"x"}`))
+		assert.True(t, m.Rejects(t, `{}`, gentesting.AtValidate(), gentesting.ErrorContains("b is required")))
+		assert.True(t, m.Rejects(t, `{"a":"not an array"}`, gentesting.AtDecode()))
+		assert.True(t, m.RoundTrips(t, full))
+		assert.True(t, m.Marshals(t, `{"b":"x"}`, `{"b":"x","d":{"X":0,"Y":{"Z":""},"XY":""}}`))
 	})
 
 	t.Run("every assertion starts from a new value", func(t *testing.T) {
-		assert.True(t, m.Accepts(`{"b":"x"}`))
-		assert.True(t, m.Rejects(`{}`), "b from the previous document is gone")
+		assert.True(t, m.Accepts(t, `{"b":"x"}`))
+		assert.True(t, m.Rejects(t, `{}`), "b from the previous document is gone")
 	})
 
 	t.Run("without a validator, it only decodes", func(t *testing.T) {
-		decodeOnly := gentesting.NewModel(t, entry)
-		assert.True(t, decodeOnly.Accepts(`{}`))
-		assert.True(t, decodeOnly.Rejects(`[]`, gentesting.AtDecode()))
+		decodeOnly := gentesting.NewModel(entry)
+		assert.True(t, decodeOnly.Accepts(t, `{}`))
+		assert.True(t, decodeOnly.Rejects(t, `[]`, gentesting.AtDecode()))
 	})
 
 	t.Run("custom validator and ErrorIs", func(t *testing.T) {
 		sentinel := errors.New("sentinel")
-		custom := gentesting.NewModel(t, entry, gentesting.WithValidator(func(gentesting.Entry) error {
+		custom := gentesting.NewModel(entry, gentesting.WithValidator(func(gentesting.Entry) error {
 			return fmt.Errorf("wrapped: %w", sentinel)
 		}))
-		assert.True(t, custom.Rejects(`{}`, gentesting.ErrorIs(sentinel), gentesting.AtValidate()))
+		assert.True(t, custom.Rejects(t, `{}`, gentesting.ErrorIs(sentinel), gentesting.AtValidate()))
 	})
 
 	t.Run("failures are reported", func(t *testing.T) {
 		for _, tc := range []struct {
 			name  string
-			check func(*gentesting.Model) bool
+			check func(testing.TB, *gentesting.Model) bool
 			want  []string
 		}{
-			{"accepts, validation fails", func(m *gentesting.Model) bool { return m.Accepts(`{}`) },
+			{"accepts, validation fails", func(t testing.TB, m *gentesting.Model) bool { return m.Accepts(t, `{}`) },
 				[]string{generated + ".Model should accept {}", "validate: b is required"}},
-			{"accepts, decoding fails", func(m *gentesting.Model) bool { return m.Accepts(`{"a":"x"}`) },
+			{"accepts, decoding fails", func(t testing.TB, m *gentesting.Model) bool { return m.Accepts(t, `{"a":"x"}`) },
 				[]string{"decode: json: cannot unmarshal"}},
-			{"rejects, but it holds", func(m *gentesting.Model) bool { return m.Rejects(`{"b":"x"}`) },
+			{"rejects, but it holds", func(t testing.TB, m *gentesting.Model) bool { return m.Rejects(t, `{"b":"x"}`) },
 				[]string{`should reject {"b":"x"}: it decoded and validated`}},
-			{"rejects at the wrong stage", func(m *gentesting.Model) bool {
-				return m.Rejects(`{"a":"x"}`, gentesting.AtValidate(), gentesting.ErrorContains("nope"))
+			{"rejects at the wrong stage", func(t testing.TB, m *gentesting.Model) bool {
+				return m.Rejects(t, `{"a":"x"}`, gentesting.AtValidate(), gentesting.ErrorContains("nope"))
 			}, []string{"at validate: rejected at decode", `error containing "nope": message does not contain it`}},
-			{"round trip differs", func(m *gentesting.Model) bool { return m.RoundTrips(`{"b":"x"}`) },
+			{"round trip differs", func(t testing.TB, m *gentesting.Model) bool { return m.RoundTrips(t, `{"b":"x"}`) },
 				[]string{`round trip of {"b":"x"}:`, `want {"b":"x"}`, `got  {"b":"x","d":`}},
-			{"round trip of an invalid document", func(m *gentesting.Model) bool { return m.RoundTrips(`{}`) },
+			{"round trip of an invalid document", func(t testing.TB, m *gentesting.Model) bool { return m.RoundTrips(t, `{}`) },
 				[]string{"round trip of {}: validate: b is required"}},
-			{"unreadable expected document", func(m *gentesting.Model) bool { return m.Marshals(`{"b":"x"}`, `{`) },
+			{"unreadable expected document", func(t testing.TB, m *gentesting.Model) bool { return m.Marshals(t, `{"b":"x"}`, `{`) },
 				[]string{"expected document"}},
-			{"ErrorIs mismatch", func(m *gentesting.Model) bool { return m.Rejects(`{}`, gentesting.ErrorIs(context.Canceled)) },
+			{"ErrorIs mismatch", func(t testing.TB, m *gentesting.Model) bool {
+				return m.Rejects(t, `{}`, gentesting.ErrorIs(context.Canceled))
+			},
 				[]string{`error is "context canceled": not in the error chain`}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				rec := &recorder{T: t}
-				m := gentesting.NewModel(rec, entry, gentesting.WithValidator(validateCtx))
-				assert.False(t, tc.check(m))
+				assert.False(t, tc.check(rec, m), "one Model serves every subtest")
 				for _, want := range tc.want {
 					assert.Contains(t, rec.text(), want)
 				}
@@ -122,8 +123,14 @@ func TestModelContract(t *testing.T) {
 
 	t.Run("not a type", func(t *testing.T) {
 		rec := &recorder{T: t}
-		assert.Nil(t, gentesting.NewModel(rec, lookup(t, pkg, "Sum")))
+		notType := gentesting.NewModel(lookup(t, pkg, "Sum"))
+		assert.False(t, notType.Accepts(rec, `{}`))
+		assert.False(t, notType.Rejects(rec, `{}`), "a function is not a rejecting model")
+		assert.False(t, notType.RoundTrips(rec, `{}`))
 		assert.Contains(t, rec.text(), generated+".Sum is not a type with a value")
+
+		var empty gentesting.Entry
+		assert.False(t, gentesting.NewModel(empty).Marshals(rec, `{}`, `{}`))
 	})
 }
 
