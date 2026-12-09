@@ -7,8 +7,12 @@
 // and returns a [Driver]. The driver finds every exported constant, variable, type and function by import path
 // and name, and returns it as an [Entry]: a [reflect.Type] and a [reflect.Value] from the generated code.
 //
-// A value from the plugin is a value of the real generated type, so a test can assert it to an interface the test
-// binary knows, such as [encoding/json.Marshaler], and call it directly.
+// An [Entry] describes its type ([Entry.Fields], [Entry.Methods], [Entry.IsOfType]) and works on its value
+// ([Entry.Call], [Entry.Method], [Entry.Set], [Entry.DecodeJSON], [Entry.EncodeJSON]).
+//
+// A value from the plugin is a value of the real generated type. For a test the methods do not cover,
+// [As] returns it as a type the test binary knows, usually an interface, and the test calls it in plain Go.
+// [Entry.Value], [Entry.Type], [Symbol.Object] and [Package.Types] give the raw [reflect] and [go/types] views.
 //
 // A plugin loads only when the packages it shares with the test binary have the same versions on both sides.
 // When the generated code has its own go.mod, call [PinHostVersions] before go mod tidy.
@@ -23,9 +27,16 @@
 //	models, ok := d.Package("example.com/gen/models")
 //	require.True(t, ok)
 //
-//	model, ok := models.Type("Pet")
+//	pet, ok := models.Type("Pet")
 //	require.True(t, ok)
-//	require.True(t, model.HasField("Name"))
+//	name, ok := pet.Field("Name")
+//	require.True(t, ok)
+//	require.True(t, name.IsOfType("string"))
+//
+//	require.NoError(t, pet.DecodeJSON([]byte(`{"name":"rex"}`)))
+//	v, ok := gentesting.As[interface{ Validate(strfmt.Registry) error }](pet)
+//	require.True(t, ok)
+//	require.NoError(t, v.Validate(strfmt.Default))
 //
 // # Known limitations
 //

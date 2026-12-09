@@ -55,9 +55,9 @@ func TestBuild(t *testing.T) {
 	t.Run("indexes symbols by kind, sorted by name", func(t *testing.T) {
 		assert.Equal(t, "generated", pkg.Name)
 		assert.Equal(t,
-			[]string{"ArrayOfModels", "BaseType", "Box", "ComposedModel", "Enum", "Index", "IntegerCollection", "Model", "ModelKind"},
+			[]string{"ArrayOfModels", "BaseType", "Box", "ComposedModel", "Enum", "Index", "IntegerCollection", "Model", "ModelKind", "Tagged"},
 			names(pkg, gentesting.SymbolType))
-		assert.Equal(t, []string{"Map", "NewModel"}, names(pkg, gentesting.SymbolFunc))
+		assert.Equal(t, []string{"Map", "MustPositive", "NewModel", "ParseModel", "Sum"}, names(pkg, gentesting.SymbolFunc))
 		assert.Equal(t, []string{"AConstant", "EnumOne", "EnumTwo", "Huge"}, names(pkg, gentesting.SymbolConst))
 		assert.Equal(t, []string{"EnumComplex", "EnumValues"}, names(pkg, gentesting.SymbolVar))
 	})

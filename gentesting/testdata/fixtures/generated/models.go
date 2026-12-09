@@ -115,3 +115,51 @@ type Box[T any] struct{ Value T }
 
 // Map is generic: the plugin cannot re-export it.
 func Map[T any](v T) Box[T] { return Box[T]{Value: v} }
+
+// Rename sets B and returns its previous value.
+func (m *Model) Rename(b string) string {
+	old := m.B
+	m.B = b
+
+	return old
+}
+
+// Sum adds values to base.
+func Sum(base int64, values ...int64) int64 {
+	for _, v := range values {
+		base += v
+	}
+
+	return base
+}
+
+// MustPositive panics on a negative value.
+func MustPositive(v int) int {
+	if v < 0 {
+		panic("negative value")
+	}
+
+	return v
+}
+
+// ParseModel decodes a Model from JSON.
+func ParseModel(data []byte) (*Model, error) {
+	var m Model
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+
+	return &m, nil
+}
+
+// Tagged has a struct type literal field.
+type Tagged struct {
+	Inline struct {
+		X int `json:"x"`
+	} `json:"inline"`
+	Ch    <-chan string
+	Fn    func(string, ...int) (bool, error)
+	Any   any
+	Iface interface{ Close() error }
+	Arr   [2]*folder.SubModel
+}
