@@ -13,6 +13,8 @@ type options struct {
 	env        []string
 	buildFlags []string
 	vetFlags   []string
+	docScope   GoDocScope
+	docRules   []DocRule
 	workspace  bool
 }
 
