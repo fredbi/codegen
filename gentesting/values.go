@@ -10,6 +10,20 @@ import (
 	"runtime/debug"
 )
 
+// New returns an entry holding a new zero value of the entry's type, or an empty entry when it has no type.
+//
+// The value is addressable: [Entry.Set], [Entry.DecodeJSON] and pointer-receiver methods work on it.
+func (e Entry) New() Entry {
+	if e.rtype == nil {
+		return Entry{}
+	}
+
+	n := e
+	n.rvalue = reflect.New(e.rtype).Elem()
+
+	return n
+}
+
 // TypeString returns the type of the entry as go/types writes it, with full package paths,
 // such as "*github.com/go-openapi/strfmt.DateTime". It returns "" when the entry has no type.
 //
