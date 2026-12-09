@@ -70,25 +70,19 @@ func WithValidator(v Validator) ModelOption {
 
 // Model checks the contract of a generated model type: it decodes JSON, validates, and encodes JSON.
 //
-// Every assertion starts from a new zero value of the type. It reports a failure with t.Errorf,
-// naming the type and the document, and returns false; it returns true when the contract holds.
+// Every assertion takes the test it reports to, so one Model serves several subtests.
+// It starts from a new zero value of the type, reports a failure with t.Errorf naming the type and the document,
+// and returns false; it returns true when the contract holds.
 type Model struct {
-	t        testing.TB
 	entry    Entry
 	validate Validator
 }
 
-// NewModel returns the contract of the type entry. It fails t when the entry is not a type with a value.
-func NewModel(t testing.TB, entry Entry, opts ...ModelOption) *Model {
-	t.Helper()
-
-	if entry.symbol.Kind != SymbolType || !entry.IsValid() {
-		t.Fatalf("gentesting: %s is not a type with a value", entry.symbol)
-
-		return nil
-	}
-
-	m := &Model{t: t, entry: entry}
+// NewModel returns the contract of the type entry.
+//
+// Every assertion fails when entry is not a type with a value, such as a function or an empty [Entry].
+func NewModel(entry Entry, opts ...ModelOption) *Model {
+	m := &Model{entry: entry}
 	for _, apply := range opts {
 		apply(m)
 	}
@@ -97,11 +91,15 @@ func NewModel(t testing.TB, entry Entry, opts ...ModelOption) *Model {
 }
 
 // Accepts checks that doc decodes, and that the validator accepts the result.
-func (m *Model) Accepts(doc string) bool {
-	m.t.Helper()
+func (m *Model) Accepts(t testing.TB, doc string) bool {
+	t.Helper()
+
+	if !m.isType(t) {
+		return false
+	}
 
 	if _, err := m.check(doc); err != nil {
-		m.t.Errorf("%s should accept %s: %v", m.entry.symbol, doc, err)
+		t.Errorf("%s should accept %s: %v", m.entry.symbol, doc, err)
 
 		return false
 	}
@@ -112,12 +110,16 @@ func (m *Model) Accepts(doc string) bool {
 // Rejects checks that decoding or validating doc fails, and that every matcher matches the error.
 //
 // Matchers receive a [*RejectError]: use [AtDecode] or [AtValidate] to require a stage.
-func (m *Model) Rejects(doc string, matchers ...ErrorMatcher) bool {
-	m.t.Helper()
+func (m *Model) Rejects(t testing.TB, doc string, matchers ...ErrorMatcher) bool {
+	t.Helper()
+
+	if !m.isType(t) {
+		return false
+	}
 
 	_, err := m.check(doc)
 	if err == nil {
-		m.t.Errorf("%s should reject %s: it decoded and validated", m.entry.symbol, doc)
+		t.Errorf("%s should reject %s: it decoded and validated", m.entry.symbol, doc)
 
 		return false
 	}
@@ -130,7 +132,7 @@ func (m *Model) Rejects(doc string, matchers ...ErrorMatcher) bool {
 	}
 
 	if len(mismatches) > 0 {
-		m.t.Errorf("%s should reject %s as expected, got %v\n%s",
+		t.Errorf("%s should reject %s as expected, got %v\n%s",
 			m.entry.symbol, doc, err, strings.Join(mismatches, "\n"))
 
 		return false
@@ -142,47 +144,64 @@ func (m *Model) Rejects(doc string, matchers ...ErrorMatcher) bool {
 // RoundTrips checks that doc decodes, validates, and encodes back to the same JSON.
 //
 // JSON documents compare as values: key order and spacing do not matter.
-func (m *Model) RoundTrips(doc string) bool {
-	m.t.Helper()
+func (m *Model) RoundTrips(t testing.TB, doc string) bool {
+	t.Helper()
 
-	return m.marshals(doc, doc, "round trip")
+	return m.marshals(t, doc, doc, "round trip")
 }
 
 // Marshals checks that doc decodes, validates, and encodes to want.
 //
 // Use it when the encoded document differs from the input on purpose: defaults, a discriminator, omitted fields.
-func (m *Model) Marshals(doc, want string) bool {
-	m.t.Helper()
+func (m *Model) Marshals(t testing.TB, doc, want string) bool {
+	t.Helper()
 
-	return m.marshals(doc, want, "marshal")
+	return m.marshals(t, doc, want, "marshal")
 }
 
-func (m *Model) marshals(doc, want, what string) bool {
-	m.t.Helper()
+func (m *Model) marshals(t testing.TB, doc, want, what string) bool {
+	t.Helper()
+
+	if !m.isType(t) {
+		return false
+	}
 
 	value, err := m.check(doc)
 	if err != nil {
-		m.t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
+		t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
 
 		return false
 	}
 
 	got, err := value.EncodeJSON()
 	if err != nil {
-		m.t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
+		t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
 
 		return false
 	}
 
 	equal, err := jsonEqual(want, got)
 	if err != nil {
-		m.t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
+		t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
 
 		return false
 	}
 
 	if !equal {
-		m.t.Errorf("%s %s of %s:\nwant %s\ngot  %s", m.entry.symbol, what, doc, want, got)
+		t.Errorf("%s %s of %s:\nwant %s\ngot  %s", m.entry.symbol, what, doc, want, got)
+
+		return false
+	}
+
+	return true
+}
+
+// isType fails t when the entry of the model is not a type with a value.
+func (m *Model) isType(t testing.TB) bool {
+	t.Helper()
+
+	if m.entry.symbol.Kind != SymbolType || !m.entry.IsValid() {
+		t.Errorf("gentesting: %s is not a type with a value", m.entry.symbol)
 
 		return false
 	}
