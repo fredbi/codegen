@@ -37,10 +37,10 @@ func TestFitsDefault(t *testing.T) {
 
 func TestSymbolStrings(t *testing.T) {
 	kinds := []string{}
-	for k := SymbolNone; k <= SymbolField; k++ {
+	for k := SymbolNone; k <= SymbolValue+1; k++ {
 		kinds = append(kinds, k.String())
 	}
-	assert.Equal(t, []string{"none", "const", "var", "type", "func", "field"}, kinds)
+	assert.Equal(t, []string{"none", "const", "var", "type", "func", "field", "method", "value", "SymbolKind(8)"}, kinds)
 
 	assert.Equal(t, "example.com/m.Model", Symbol{PkgPath: "example.com/m", Name: "Model"}.String())
 	assert.Equal(t, "[]int", Symbol{Name: "[]int"}.String())
