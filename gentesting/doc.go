@@ -10,6 +10,9 @@
 // A value from the plugin is a value of the real generated type, so a test can assert it to an interface the test
 // binary knows, such as [encoding/json.Marshaler], and call it directly.
 //
+// A plugin loads only when the packages it shares with the test binary have the same versions on both sides.
+// When the generated code has its own go.mod, call [PinHostVersions] before go mod tidy.
+//
 // The package also provides helpers to run go commands from tests: [GoModInit], [GoModTidy], [GoBuild].
 //
 // # Usage

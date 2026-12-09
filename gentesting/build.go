@@ -43,6 +43,9 @@ const (
 // and the build sees it inside the module through go build -overlay.
 // The temporary directory is removed before Build returns.
 //
+// A plugin that does not load because one of its packages has another version than in the test binary
+// gets an error naming the module and both versions. Use [PinHostVersions] to prevent it.
+//
 // A loaded plugin stays loaded until the process exits. See the package documentation for what that implies.
 //
 // Build returns [ErrNotSupported] on platforms without Go plugins, and when the test binary was built without cgo.
@@ -82,6 +85,10 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 	// On unix systems the loaded library stays mapped after the file is removed.
 	table, err := openPlugin(object)
 	if err != nil {
+		if info, ok := debug.ReadBuildInfo(); ok {
+			err = versionHint(err, info.Deps, readTargetModFile(abs))
+		}
+
 		return nil, err
 	}
 
