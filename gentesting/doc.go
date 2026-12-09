@@ -19,8 +19,13 @@
 // The validator and the [ErrorMatcher] values plug in what the generated code validates with,
 // such as a Validate(strfmt.Registry) method and its error codes.
 //
+// A [Target] holds the code one test generates, as a module of its own.
+// [Target.Prepare] pins and tidies it, [Target.ShouldVet] runs go vet on it, and [Target.Build] loads it.
+// Generate and prepare before t.Parallel, check and build after it: go test runs every test up to t.Parallel
+// before it resumes any, so the builds of all tests run at once.
+//
 // A plugin loads only when the packages it shares with the test binary have the same versions on both sides.
-// When the generated code has its own go.mod, call [PinHostVersions] before go mod tidy.
+// [Target.Prepare] takes care of it. Without a [Target], call [PinHostVersions] before go mod tidy.
 //
 // The package also provides helpers to run go commands from tests: [GoModInit], [GoModTidy], [GoBuild].
 //
