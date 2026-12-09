@@ -20,7 +20,8 @@
 // such as a Validate(strfmt.Registry) method and its error codes.
 //
 // A [Target] holds the code one test generates, as a module of its own.
-// [Target.Prepare] pins and tidies it, [Target.ShouldVet] runs go vet on it, and [Target.Build] loads it.
+// [Target.Prepare] pins and tidies it, [Target.ShouldVet] runs go vet on it,
+// [Target.ShouldGoDoc] checks its doc comments, and [Target.Build] loads it.
 // Generate and prepare before t.Parallel, check and build after it: go test runs every test up to t.Parallel
 // before it resumes any, so the builds of all tests run at once.
 //
