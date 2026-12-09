@@ -9,13 +9,16 @@ import "os"
 type Option func(*options)
 
 type options struct {
-	patterns   []string
-	env        []string
-	buildFlags []string
-	vetFlags   []string
-	docScope   GoDocScope
-	docRules   []DocRule
-	workspace  bool
+	patterns     []string
+	env          []string
+	buildFlags   []string
+	vetFlags     []string
+	docScope     GoDocScope
+	docRules     []DocRule
+	lintConfig   string
+	lintBinary   string
+	lintRequired bool
+	workspace    bool
 }
 
 func applyOptions(opts []Option) options {
