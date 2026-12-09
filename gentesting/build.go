@@ -138,11 +138,7 @@ func buildPlugin(ctx context.Context, dir, work string, src []byte, o options) (
 	cmd.Env = o.environ()
 
 	if output, err := cmd.CombinedOutput(); err != nil {
-		if len(output) > maxOutput {
-			output = append(output[:maxOutput], "..."...)
-		}
-
-		return "", fmt.Errorf("%w: go %s in %s: %w\n%s", ErrGenTesting, strings.Join(args, " "), dir, err, output)
+		return "", fmt.Errorf("%w: go %s in %s: %w\n%s", ErrGenTesting, strings.Join(args, " "), dir, err, truncate(output))
 	}
 
 	return object, nil
@@ -207,4 +203,13 @@ func pluginSupported() error {
 	}
 
 	return nil
+}
+
+// truncate caps the output of a go command at maxOutput bytes.
+func truncate(output []byte) []byte {
+	if len(output) <= maxOutput {
+		return output
+	}
+
+	return append(output[:maxOutput:maxOutput], "..."...)
 }

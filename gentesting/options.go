@@ -5,13 +5,14 @@ package gentesting
 
 import "os"
 
-// Option configures [Build].
+// Option configures [Build] and the go commands of a [Target].
 type Option func(*options)
 
 type options struct {
 	patterns   []string
 	env        []string
 	buildFlags []string
+	vetFlags   []string
 	workspace  bool
 }
 
@@ -64,6 +65,13 @@ func WithEnv(env ...string) Option {
 func WithBuildFlags(flags ...string) Option {
 	return func(o *options) {
 		o.buildFlags = append(o.buildFlags, flags...)
+	}
+}
+
+// WithVetFlags adds flags to the go vet command [Target.ShouldVet] runs, such as -printf=false.
+func WithVetFlags(flags ...string) Option {
+	return func(o *options) {
+		o.vetFlags = append(o.vetFlags, flags...)
 	}
 }
 
