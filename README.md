@@ -73,6 +73,9 @@ dependencies outside of the standard library and `golang.org` packages:
 
 * importing `github.com/go-openapi/codegen/formatting/enable/gofumpt` imports `gofumpt` so formatting
   may apply its rules (stricter than the standard `gofmt`).
+* `github.com/go-openapi/codegen/gentesting` is a module of its own, so its dependencies stay out of
+  `github.com/go-openapi/codegen`. `gentesting.Build` loads generated code as a Go plugin, which needs cgo
+  on linux, darwin or freebsd.
 
 ### Test or internal usage only
 
