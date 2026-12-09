@@ -1,0 +1,4 @@
+# The default configuration of ShouldLint for generated code.
+version: "2"
+linters:
+  default: standard
