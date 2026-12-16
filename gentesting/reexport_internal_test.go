@@ -10,6 +10,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/testify/v2/assert"
 )
 
@@ -39,11 +40,24 @@ func TestEnviron(t *testing.T) {
 	// Compare only what options add: the process environment may hold secrets, never print it.
 	base := len(os.Environ())
 
-	added := applyOptions(nil).environ()[base:]
+	added := options.Apply(nil).Environ()[base:]
 	assert.Equal(t, []string{"GOWORK=off"}, added)
 
-	added = applyOptions([]Option{WithWorkspace(), WithEnv("GOFLAGS=-mod=mod")}).environ()[base:]
+	added = options.Apply([]Option{WithWorkspace(), WithEnv("GOFLAGS=-mod=mod")}).Environ()[base:]
 	assert.Equal(t, []string{"GOFLAGS=-mod=mod"}, added)
 
-	assert.Equal(t, []string{"./..."}, applyOptions([]Option{WithPatterns()}).patterns)
+	assert.Equal(t, []string{"./..."}, options.Apply([]Option{WithPatterns()}).Patterns)
+}
+
+func TestSanitizeModulePath(t *testing.T) {
+	for name, want := range map[string]string{
+		"TestX":              "testx",
+		"TestX/Sub_Test#01":  "testx/sub_test-01",
+		"TestX//.hidden./x":  "testx/hidden/x",
+		"TestÉté":            "test-t-",
+		"/":                  "target",
+		"TestX/with space~!": "testx/with-space--",
+	} {
+		assert.Equal(t, want, sanitizeModulePath(name), name)
+	}
 }

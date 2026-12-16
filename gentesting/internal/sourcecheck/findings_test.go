@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package sourcecheck
 
 import (
 	"fmt"
@@ -35,19 +35,6 @@ func TestFormatFindingsCap(t *testing.T) {
 	assert.Contains(t, out, "\n... and 5 more\n")
 	assert.Contains(t, out, "\n... and 5 more lines")
 	assert.NotContains(t, out, "f.go:21:1")
-}
-
-func TestSanitizeModulePath(t *testing.T) {
-	for name, want := range map[string]string{
-		"TestX":              "testx",
-		"TestX/Sub_Test#01":  "testx/sub_test-01",
-		"TestX//.hidden./x":  "testx/hidden/x",
-		"TestÉté":            "test-t-",
-		"/":                  "target",
-		"TestX/with space~!": "testx/with-space--",
-	} {
-		assert.Equal(t, want, sanitizeModulePath(name), name)
-	}
 }
 
 func TestTruncate(t *testing.T) {

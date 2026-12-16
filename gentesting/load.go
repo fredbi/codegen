@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 	"golang.org/x/tools/go/packages"
 )
@@ -20,17 +21,17 @@ const loadMode = packages.NeedName | packages.NeedFiles | packages.NeedTypes | p
 // and indexes their exported symbols. Packages named main are skipped.
 //
 // It returns the type errors of every package, joined, when any package fails to type-check.
-func loadPackages(ctx context.Context, dir string, o options) ([]*Package, error) {
+func loadPackages(ctx context.Context, dir string, o options.Options) ([]*Package, error) {
 	cfg := &packages.Config{
 		Context: ctx,
 		Mode:    loadMode,
 		Dir:     dir,
-		Env:     o.environ(),
+		Env:     o.Environ(),
 	}
 
-	loaded, err := packages.Load(cfg, o.patterns...)
+	loaded, err := packages.Load(cfg, o.Patterns...)
 	if err != nil {
-		return nil, fmt.Errorf("%w: loading %s in %s: %w", ErrGenTesting, strings.Join(o.patterns, " "), dir, err)
+		return nil, fmt.Errorf("%w: loading %s in %s: %w", ErrGenTesting, strings.Join(o.Patterns, " "), dir, err)
 	}
 
 	var errs []error
@@ -48,11 +49,11 @@ func loadPackages(ctx context.Context, dir string, o options) ([]*Package, error
 	}
 
 	if len(errs) > 0 {
-		return nil, fmt.Errorf("%w: loading %s in %s: %w", ErrGenTesting, strings.Join(o.patterns, " "), dir, errors.Join(errs...))
+		return nil, fmt.Errorf("%w: loading %s in %s: %w", ErrGenTesting, strings.Join(o.Patterns, " "), dir, errors.Join(errs...))
 	}
 
 	if len(pkgs) == 0 {
-		return nil, fmt.Errorf("%w: no package to load for %s in %s", ErrGenTesting, strings.Join(o.patterns, " "), dir)
+		return nil, fmt.Errorf("%w: no package to load for %s in %s", ErrGenTesting, strings.Join(o.Patterns, " "), dir)
 	}
 
 	slices.SortFunc(pkgs, func(a, b *Package) int { return strings.Compare(a.Path, b.Path) })
