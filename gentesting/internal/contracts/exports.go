@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package contracts
 
 import (
 	"fmt"
@@ -11,6 +11,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 	"github.com/go-openapi/codegen/gentesting/internal/typeutil"
 )
 
@@ -20,17 +21,17 @@ import (
 // Every assertion reports a failure with t.Errorf naming the symbol, and returns false;
 // it returns true when the check holds.
 //
-// Write a type as [Entry.TypeString] writes it, with full package paths, or with the types of the package under
+// Write a type as [symbols.Entry.TypeString] writes it, with full package paths, or with the types of the package under
 // test written bare: "Status", "[]*Model", "func() *Model", "github.com/go-openapi/strfmt.Date".
 // Each method that takes a type as a string has a twin that takes a [reflect.Type].
 //
 // An untyped constant has its default type: string, int, float64, rune or complex128.
 type Exports struct {
-	pkg *Package
+	pkg *symbols.Package
 }
 
 // NewExports returns the checks of the exported symbols of pkg.
-func NewExports(pkg *Package) *Exports {
+func NewExports(pkg *symbols.Package) *Exports {
 	return &Exports{pkg: pkg}
 }
 
@@ -38,7 +39,7 @@ func NewExports(pkg *Package) *Exports {
 func (x *Exports) HasType(t testing.TB, name string) bool {
 	t.Helper()
 
-	_, ok := x.symbol(t, name, SymbolType)
+	_, ok := x.symbol(t, name, symbols.SymbolType)
 
 	return ok
 }
@@ -47,42 +48,42 @@ func (x *Exports) HasType(t testing.TB, name string) bool {
 func (x *Exports) HasConst(t testing.TB, name, typ string) bool {
 	t.Helper()
 
-	return x.hasNamed(t, name, SymbolConst, typ)
+	return x.hasNamed(t, name, symbols.SymbolConst, typ)
 }
 
 // HasConstType checks that the package declares the constant name, of type typ.
 func (x *Exports) HasConstType(t testing.TB, name string, typ reflect.Type) bool {
 	t.Helper()
 
-	return x.hasTyped(t, name, SymbolConst, typ)
+	return x.hasTyped(t, name, symbols.SymbolConst, typ)
 }
 
 // HasVar checks that the package declares the variable name, of type typ.
 func (x *Exports) HasVar(t testing.TB, name, typ string) bool {
 	t.Helper()
 
-	return x.hasNamed(t, name, SymbolVar, typ)
+	return x.hasNamed(t, name, symbols.SymbolVar, typ)
 }
 
 // HasVarType checks that the package declares the variable name, of type typ.
 func (x *Exports) HasVarType(t testing.TB, name string, typ reflect.Type) bool {
 	t.Helper()
 
-	return x.hasTyped(t, name, SymbolVar, typ)
+	return x.hasTyped(t, name, symbols.SymbolVar, typ)
 }
 
 // HasFunc checks that the package declares the function name, with this signature, such as "func() *Model".
 func (x *Exports) HasFunc(t testing.TB, name, signature string) bool {
 	t.Helper()
 
-	return x.hasNamed(t, name, SymbolFunc, signature)
+	return x.hasNamed(t, name, symbols.SymbolFunc, signature)
 }
 
 // HasFuncType checks that the package declares the function name, of the func type signature.
 func (x *Exports) HasFuncType(t testing.TB, name string, signature reflect.Type) bool {
 	t.Helper()
 
-	return x.hasTyped(t, name, SymbolFunc, signature)
+	return x.hasTyped(t, name, symbols.SymbolFunc, signature)
 }
 
 // ConstEquals checks that the constant name holds want.
@@ -95,7 +96,7 @@ func (x *Exports) HasFuncType(t testing.TB, name string, signature reflect.Type)
 func (x *Exports) ConstEquals(t testing.TB, name string, want any) bool {
 	t.Helper()
 
-	return x.equals(t, name, SymbolConst, want)
+	return x.equals(t, name, symbols.SymbolConst, want)
 }
 
 // VarEquals checks that the variable name holds want, converted as for [Exports.ConstEquals].
@@ -104,7 +105,7 @@ func (x *Exports) ConstEquals(t testing.TB, name string, want any) bool {
 func (x *Exports) VarEquals(t testing.TB, name string, want any) bool {
 	t.Helper()
 
-	return x.equals(t, name, SymbolVar, want)
+	return x.equals(t, name, symbols.SymbolVar, want)
 }
 
 // ConstEnum checks the values of an enum declared as constants.
@@ -115,24 +116,24 @@ func (x *Exports) VarEquals(t testing.TB, name string, want any) bool {
 // values maps each constant name to its value, converted as for [Exports.ConstEquals]. It lists the whole enum:
 // a constant of the enum missing from values fails, and so does a key that does not match pattern.
 //
-// typ must be comparable and not an interface type. For other enums, use [Package.Const] and [As].
+// typ must be comparable and not an interface type. For other enums, use [symbols.Package.Const] and [symbols.As].
 func (x *Exports) ConstEnum(t testing.TB, pattern, typ string, values map[string]any) bool {
 	t.Helper()
 
-	return x.enum(t, pattern, typ, SymbolConst, values)
+	return x.enum(t, pattern, typ, symbols.SymbolConst, values)
 }
 
 // VarEnum checks the values of an enum declared as variables, under the rules of [Exports.ConstEnum].
 func (x *Exports) VarEnum(t testing.TB, pattern, typ string, values map[string]any) bool {
 	t.Helper()
 
-	return x.enum(t, pattern, typ, SymbolVar, values)
+	return x.enum(t, pattern, typ, symbols.SymbolVar, values)
 }
 
 func (x *Exports) local() string { return x.pkg.Path }
 
 // symbol returns the symbol name of this kind, or fails t when it is missing, of another kind, or has no value.
-func (x *Exports) symbol(t testing.TB, name string, kind SymbolKind) (Entry, bool) {
+func (x *Exports) symbol(t testing.TB, name string, kind symbols.SymbolKind) (symbols.Entry, bool) {
 	t.Helper()
 
 	e, ok := x.pkg.Lookup(name)
@@ -140,21 +141,21 @@ func (x *Exports) symbol(t testing.TB, name string, kind SymbolKind) (Entry, boo
 	case !ok:
 		t.Errorf("gentesting: %s has no %s %s", x.pkg.Path, kind, name)
 
-		return Entry{}, false
+		return symbols.Entry{}, false
 	case e.Symbol().Kind != kind:
 		t.Errorf("gentesting: %s is a %s, want a %s", e.Symbol(), e.Symbol().Kind, kind)
 
-		return Entry{}, false
-	case kind != SymbolType && !e.IsValid():
+		return symbols.Entry{}, false
+	case kind != symbols.SymbolType && !e.IsValid():
 		t.Errorf("gentesting: %s %s cannot be loaded from the plugin", kind, e.Symbol())
 
-		return Entry{}, false
+		return symbols.Entry{}, false
 	}
 
 	return e, true
 }
 
-func (x *Exports) hasNamed(t testing.TB, name string, kind SymbolKind, typ string) bool {
+func (x *Exports) hasNamed(t testing.TB, name string, kind symbols.SymbolKind, typ string) bool {
 	t.Helper()
 
 	e, ok := x.symbol(t, name, kind)
@@ -171,7 +172,7 @@ func (x *Exports) hasNamed(t testing.TB, name string, kind SymbolKind, typ strin
 	return true
 }
 
-func (x *Exports) hasTyped(t testing.TB, name string, kind SymbolKind, typ reflect.Type) bool {
+func (x *Exports) hasTyped(t testing.TB, name string, kind symbols.SymbolKind, typ reflect.Type) bool {
 	t.Helper()
 
 	e, ok := x.symbol(t, name, kind)
@@ -188,7 +189,7 @@ func (x *Exports) hasTyped(t testing.TB, name string, kind SymbolKind, typ refle
 	return true
 }
 
-func (x *Exports) equals(t testing.TB, name string, kind SymbolKind, want any) bool {
+func (x *Exports) equals(t testing.TB, name string, kind symbols.SymbolKind, want any) bool {
 	t.Helper()
 
 	e, ok := x.symbol(t, name, kind)
@@ -200,7 +201,7 @@ func (x *Exports) equals(t testing.TB, name string, kind SymbolKind, want any) b
 }
 
 // holds checks that the entry holds want, converted to its type.
-func (x *Exports) holds(t testing.TB, e Entry, want any) bool {
+func (x *Exports) holds(t testing.TB, e symbols.Entry, want any) bool {
 	t.Helper()
 
 	w, err := typeutil.ConvertWant(want, e.Type(), x.local())
@@ -219,7 +220,7 @@ func (x *Exports) holds(t testing.TB, e Entry, want any) bool {
 	return true
 }
 
-func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, values map[string]any) bool {
+func (x *Exports) enum(t testing.TB, pattern, typ string, kind symbols.SymbolKind, values map[string]any) bool {
 	t.Helper()
 
 	re, err := regexp.Compile(pattern)
@@ -232,7 +233,7 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 	name := fmt.Sprintf("%s %s", pattern, typ) // names the enum in failures
 
 	// the exported symbols of this kind, name and type, sorted by name
-	var declared []Entry
+	var declared []symbols.Entry
 	for s := range x.pkg.Symbols(kind) {
 		if !re.MatchString(s.Name) {
 			continue
@@ -279,7 +280,7 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 			continue
 		}
 
-		i := slices.IndexFunc(declared, func(e Entry) bool { return e.Symbol().Name == key })
+		i := slices.IndexFunc(declared, func(e symbols.Entry) bool { return e.Symbol().Name == key })
 		if i < 0 {
 			ok = x.missing(t, name, kind, key) && ok
 
@@ -294,7 +295,7 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 
 // missing fails t for the enum value name, absent from the declared values: it may not exist, be of another kind,
 // or have another type.
-func (x *Exports) missing(t testing.TB, enum string, kind SymbolKind, name string) bool {
+func (x *Exports) missing(t testing.TB, enum string, kind symbols.SymbolKind, name string) bool {
 	t.Helper()
 
 	e, ok := x.pkg.Lookup(name)
