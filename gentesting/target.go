@@ -12,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/go-openapi/codegen/gentesting/internal/options"
+	"github.com/go-openapi/codegen/gentesting/internal/sourcecheck"
 )
 
 // modulePathPrefix starts the module path of every [Target]. The dot keeps the go command from reading the first
@@ -58,7 +61,7 @@ func (tg *Target) ModulePath() string { return tg.modulePath }
 func (tg *Target) Prepare(t testing.TB, opts ...Option) {
 	t.Helper()
 
-	o := applyOptions(opts)
+	o := options.Apply(opts)
 
 	if _, err := os.Stat(filepath.Join(tg.dir, "go.mod")); errors.Is(err, os.ErrNotExist) {
 		tg.goCommand(t, o, "mod", "init", tg.modulePath)
@@ -88,19 +91,6 @@ func (tg *Target) Build(t testing.TB, opts ...Option) *Driver {
 	}
 
 	return d
-}
-
-// goCommand runs a go command in the target directory and fails t when it fails.
-func (tg *Target) goCommand(t testing.TB, o options, args ...string) {
-	t.Helper()
-
-	cmd := exec.CommandContext(t.Context(), "go", args...)
-	cmd.Dir = tg.dir
-	cmd.Env = o.environ()
-
-	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("gentesting: go %s: %v\n%s", strings.Join(args, " "), err, truncate(output))
-	}
 }
 
 var (
@@ -153,4 +143,72 @@ func sanitizeModulePath(name string) string {
 	}
 
 	return strings.Join(kept, "/")
+}
+
+// ShouldVet runs go vet on the packages of the target, and fails t when vet reports a problem or does not run.
+//
+// go vet type-checks the code before it analyzes it, so ShouldVet also proves that the target compiles,
+// on every platform and with no plugin. The failure lists the findings, sorted, with paths relative to [Target.Dir].
+//
+// [WithPatterns] selects the packages (default "./..."), [WithVetFlags] passes flags such as -printf=false,
+// and [WithEnv] and [WithWorkspace] apply to the go command. ShouldVet returns true when vet passes.
+func (tg *Target) ShouldVet(t testing.TB, opts ...Option) bool {
+	t.Helper()
+
+	o := options.Apply(opts)
+
+	return sourcecheck.Vet(t, o.Run(tg.dir), o.VetFlags)
+}
+
+// ShouldLint runs golangci-lint on the target, and fails t when it reports an issue or does not run.
+//
+// It uses a configuration with the standard linters, or the file set by [WithLintConfig].
+// Either way it writes a copy that forces settings for generated code:
+//
+//   - linters.exclusions.generated is "disable": golangci-lint skips files marked "Code generated ... DO NOT EDIT."
+//     by default, and would check nothing;
+//   - an exclusion rule drops gomoddirectives issues on go.mod, where [Target.Prepare] writes replace directives;
+//   - run.relative-path-mode is "wd" unless set, so paths in the configuration are relative to [Target.Dir].
+//
+// It runs with --allow-parallel-runners, since every test lints its own target at the same time.
+//
+// When golangci-lint is not found, ShouldLint logs it and returns false without failing t,
+// unless [WithLintRequired] is set or the CI environment variable is set.
+// [WithPatterns] selects the packages, and [WithEnv] and [WithWorkspace] apply to the command.
+// ShouldLint returns true when golangci-lint ran and reported nothing.
+func (tg *Target) ShouldLint(t testing.TB, opts ...Option) bool {
+	t.Helper()
+
+	o := options.Apply(opts)
+
+	return sourcecheck.Lint(t, o.Run(tg.dir), sourcecheck.LintOptions{
+		Config: o.LintConfig, Binary: o.LintBinary, Required: o.LintRequired,
+	})
+}
+
+// ShouldGoDoc checks the doc comments of the target's packages, and fails t when one is missing or breaks a rule.
+//
+// It parses the source and needs no build. [WithGoDocScope] selects the declarations ([ExportedSymbols] by default),
+// [WithGoDocRule] adds rules, and [WithPatterns] selects the packages. Test files are not checked.
+// The failure lists the findings, sorted, with paths relative to [Target.Dir]. ShouldGoDoc returns true when
+// every declaration in scope has a doc comment that passes the rules.
+func (tg *Target) ShouldGoDoc(t testing.TB, opts ...Option) bool {
+	t.Helper()
+
+	o := options.Apply(opts)
+
+	return sourcecheck.GoDoc(t, o.Run(tg.dir), o.DocScope, o.DocRules)
+}
+
+// goCommand runs a go command in the target directory and fails t when it fails.
+func (tg *Target) goCommand(t testing.TB, o options.Options, args ...string) {
+	t.Helper()
+
+	cmd := exec.CommandContext(t.Context(), "go", args...)
+	cmd.Dir = tg.dir
+	cmd.Env = o.Environ()
+
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("gentesting: go %s: %v\n%s", strings.Join(args, " "), err, truncate(output))
+	}
 }

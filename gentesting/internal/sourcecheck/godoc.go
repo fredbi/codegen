@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package sourcecheck
 
 import (
 	"errors"
@@ -12,13 +12,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 	"golang.org/x/tools/go/packages"
 )
 
-// GoDocScope selects the declarations [Target.ShouldGoDoc] checks. Combine scopes with |.
+// GoDocScope selects the declarations [GoDoc] checks. Combine scopes with |.
 type GoDocScope uint8
 
-// Scopes of [Target.ShouldGoDoc].
+// Scopes of [GoDoc].
 const (
 	// ExportedSymbols covers exported types, functions, constants, variables, and the methods of exported types.
 	ExportedSymbols GoDocScope = 1 << iota
@@ -26,9 +27,9 @@ const (
 	ExportedFields
 )
 
-// DocSubject is a declaration [Target.ShouldGoDoc] checks, with its doc comment.
+// DocSubject is a declaration [GoDoc] checks, with its doc comment.
 type DocSubject struct {
-	Kind     SymbolKind // SymbolType, SymbolFunc, SymbolMethod, SymbolConst, SymbolVar or SymbolField
+	Kind     symbols.SymbolKind // a type, func, method, const, var or field
 	PkgPath  string
 	Name     string
 	Receiver string // the type of a method or field, empty otherwise
@@ -70,40 +71,21 @@ func StartsWithName(s DocSubject) error {
 	return fmt.Errorf("doc comment does not start with %s", s.Name)
 }
 
-// WithGoDocScope sets the declarations [Target.ShouldGoDoc] checks. The default is [ExportedSymbols].
-func WithGoDocScope(scope GoDocScope) Option {
-	return func(o *options) {
-		o.docScope = scope
-	}
-}
-
-// WithGoDocRule adds rules [Target.ShouldGoDoc] applies to every documented declaration, such as [StartsWithName].
-func WithGoDocRule(rules ...DocRule) Option {
-	return func(o *options) {
-		o.docRules = append(o.docRules, rules...)
-	}
-}
-
 const docLoadMode = packages.NeedName | packages.NeedFiles | packages.NeedSyntax
 
-// ShouldGoDoc checks the doc comments of the target's packages, and fails t when one is missing or breaks a rule.
-//
-// It parses the source and needs no build. [WithGoDocScope] selects the declarations ([ExportedSymbols] by default),
-// [WithGoDocRule] adds rules, and [WithPatterns] selects the packages. Test files are not checked.
-// The failure lists the findings, sorted, with paths relative to [Target.Dir]. ShouldGoDoc returns true when
-// every declaration in scope has a doc comment that passes the rules.
-func (tg *Target) ShouldGoDoc(t testing.TB, opts ...Option) bool {
+// GoDoc checks the doc comments of the packages of r, in scope, against rules, and fails t when one is missing
+// or breaks a rule. A zero scope means [ExportedSymbols].
+func GoDoc(t testing.TB, r Run, scope GoDocScope, rules []DocRule) bool {
 	t.Helper()
 
-	o := applyOptions(opts)
 	loaded, err := packages.Load(&packages.Config{
 		Context: t.Context(),
 		Mode:    docLoadMode,
-		Dir:     tg.dir,
-		Env:     o.environ(),
-	}, o.patterns...)
+		Dir:     r.Dir,
+		Env:     r.Env,
+	}, r.Patterns...)
 	if err != nil {
-		t.Errorf("gentesting: doc check in %s: %v", tg.dir, err)
+		t.Errorf("gentesting: doc check in %s: %v", r.Dir, err)
 
 		return false
 	}
@@ -115,7 +97,7 @@ func (tg *Target) ShouldGoDoc(t testing.TB, opts ...Option) bool {
 
 	for _, pkg := range loaded {
 		for _, e := range pkg.Errors {
-			if f, ok := tg.errorFinding(e); ok {
+			if f, ok := r.errorFinding(e); ok {
 				found = append(found, f)
 			} else {
 				other = append(other, e.Error())
@@ -124,16 +106,16 @@ func (tg *Target) ShouldGoDoc(t testing.TB, opts ...Option) bool {
 
 		for _, file := range pkg.Syntax {
 			fset := pkg.Fset
-			collectDocSubjects(pkg.PkgPath, file, o.docScope, func(s DocSubject, doc *ast.CommentGroup) {
+			collectDocSubjects(pkg.PkgPath, file, scope, func(s DocSubject, doc *ast.CommentGroup) {
 				var problem error
 				if doc == nil {
 					problem = errors.New("no doc comment")
 				} else {
-					problem = applyDocRules(s, o.docRules)
+					problem = applyDocRules(s, rules)
 				}
 
 				if problem != nil {
-					found = append(found, tg.finding(fset.Position(s.Node.Pos()), s.String()+": "+problem.Error()))
+					found = append(found, r.finding(fset.Position(s.Node.Pos()), s.String()+": "+problem.Error()))
 				}
 			})
 		}
@@ -143,7 +125,7 @@ func (tg *Target) ShouldGoDoc(t testing.TB, opts ...Option) bool {
 		return true
 	}
 
-	t.Errorf("gentesting: doc check failed in %s:%s", tg.dir, formatFindings(found, other))
+	t.Errorf("gentesting: doc check failed in %s:%s", r.Dir, formatFindings(found, other))
 
 	return false
 }
@@ -169,9 +151,9 @@ func applyDocRules(s DocSubject, rules []DocRule) error {
 }
 
 // finding returns a finding at pos, with the file relative to the target directory.
-func (tg *Target) finding(pos token.Position, message string) finding {
+func (r Run) finding(pos token.Position, message string) finding {
 	file := pos.Filename
-	if rel, err := filepath.Rel(tg.dir, file); err == nil {
+	if rel, err := filepath.Rel(r.Dir, file); err == nil {
 		file = rel
 	}
 
@@ -179,7 +161,7 @@ func (tg *Target) finding(pos token.Position, message string) finding {
 }
 
 // errorFinding returns a package error with a position, such as a syntax error, as a finding.
-func (tg *Target) errorFinding(e packages.Error) (finding, bool) {
+func (r Run) errorFinding(e packages.Error) (finding, bool) {
 	found, _ := parseFindings(e.Pos + ": " + e.Msg)
 	if e.Pos == "" || len(found) != 1 {
 		return finding{}, false
@@ -187,7 +169,7 @@ func (tg *Target) errorFinding(e packages.Error) (finding, bool) {
 
 	f := found[0]
 
-	return tg.finding(token.Position{Filename: filepath.FromSlash(f.file), Line: f.line, Column: f.col}, f.message), true
+	return r.finding(token.Position{Filename: filepath.FromSlash(f.file), Line: f.line, Column: f.col}, f.message), true
 }
 
 // collectDocSubjects calls visit for every declaration of file in scope, with its doc comment, nil when it has none.
@@ -196,11 +178,11 @@ func collectDocSubjects(pkgPath string, file *ast.File, scope GoDocScope, visit 
 		scope = ExportedSymbols
 	}
 
-	symbols := scope&ExportedSymbols != 0
+	exported := scope&ExportedSymbols != 0
 	for _, decl := range file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
-			if symbols {
+			if exported {
 				visitFunc(pkgPath, d, visit)
 			}
 		case *ast.GenDecl:
@@ -214,14 +196,14 @@ func visitFunc(pkgPath string, d *ast.FuncDecl, visit func(DocSubject, *ast.Comm
 		return
 	}
 
-	s := DocSubject{Kind: SymbolFunc, PkgPath: pkgPath, Name: d.Name.Name, Node: d.Name}
+	s := DocSubject{Kind: symbols.SymbolFunc, PkgPath: pkgPath, Name: d.Name.Name, Node: d.Name}
 	if d.Recv != nil && len(d.Recv.List) > 0 {
 		recv := receiverName(d.Recv.List[0].Type)
 		if !ast.IsExported(recv) {
 			return
 		}
 
-		s.Kind = SymbolMethod
+		s.Kind = symbols.SymbolMethod
 		s.Receiver = recv
 	}
 
@@ -249,7 +231,7 @@ func receiverName(expr ast.Expr) string {
 }
 
 func visitGenDecl(pkgPath string, d *ast.GenDecl, scope GoDocScope, visit func(DocSubject, *ast.CommentGroup)) {
-	symbols := scope&ExportedSymbols != 0
+	exported := scope&ExportedSymbols != 0
 	for _, spec := range d.Specs {
 		switch s := spec.(type) {
 		case *ast.TypeSpec:
@@ -257,13 +239,13 @@ func visitGenDecl(pkgPath string, d *ast.GenDecl, scope GoDocScope, visit func(D
 				continue
 			}
 
-			if symbols {
+			if exported {
 				doc, shared := s.Doc, false
 				if doc == nil && d.Doc != nil {
 					doc, shared = d.Doc, len(d.Specs) > 1
 				}
 
-				subject := DocSubject{Kind: SymbolType, PkgPath: pkgPath, Name: s.Name.Name, Node: s.Name}
+				subject := DocSubject{Kind: symbols.SymbolType, PkgPath: pkgPath, Name: s.Name.Name, Node: s.Name}
 				visit(withDoc(subject, doc, shared), doc)
 			}
 
@@ -271,13 +253,13 @@ func visitGenDecl(pkgPath string, d *ast.GenDecl, scope GoDocScope, visit func(D
 				visitFields(pkgPath, s.Name.Name, st, visit)
 			}
 		case *ast.ValueSpec:
-			if !symbols {
+			if !exported {
 				continue
 			}
 
-			kind := SymbolVar
+			kind := symbols.SymbolVar
 			if d.Tok == token.CONST {
-				kind = SymbolConst
+				kind = symbols.SymbolConst
 			}
 
 			doc, shared := s.Doc, len(s.Names) > 1
@@ -308,7 +290,7 @@ func visitFields(pkgPath, typeName string, st *ast.StructType, visit func(DocSub
 
 		for _, name := range field.Names {
 			if name.IsExported() {
-				subject := DocSubject{Kind: SymbolField, PkgPath: pkgPath, Name: name.Name, Receiver: typeName, Node: name}
+				subject := DocSubject{Kind: symbols.SymbolField, PkgPath: pkgPath, Name: name.Name, Receiver: typeName, Node: name}
 				visit(withDoc(subject, doc, len(field.Names) > 1), doc)
 			}
 		}

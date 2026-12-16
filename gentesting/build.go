@@ -16,6 +16,7 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 )
 
@@ -57,7 +58,7 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 		return nil, err
 	}
 
-	o := applyOptions(opts)
+	o := options.Apply(opts)
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrGenTesting, err)
@@ -108,7 +109,7 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 }
 
 // buildPlugin writes the bootstrap source into work and builds the plugin from dir. It returns the path of the plugin.
-func buildPlugin(ctx context.Context, dir, work string, src []byte, o options) (string, error) {
+func buildPlugin(ctx context.Context, dir, work string, src []byte, o options.Options) (string, error) {
 	mainFile := filepath.Join(work, "main.go")
 	if err := os.WriteFile(mainFile, src, filePerm); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrGenTesting, err)
@@ -130,15 +131,15 @@ func buildPlugin(ctx context.Context, dir, work string, src []byte, o options) (
 
 	object := filepath.Join(work, "plugin.so")
 	hostFlags := hostBuildFlags()
-	args := make([]string, 0, 6+len(hostFlags)+len(o.buildFlags))
+	args := make([]string, 0, 6+len(hostFlags)+len(o.BuildFlags))
 	args = append(args, "build", "-buildmode=plugin", "-overlay="+overlayFile, "-o", object)
 	args = append(args, hostFlags...)
-	args = append(args, o.buildFlags...)
+	args = append(args, o.BuildFlags...)
 	args = append(args, "./"+pkgDir)
 
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = dir
-	cmd.Env = o.environ()
+	cmd.Env = o.Environ()
 
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("%w: go %s in %s: %w\n%s", ErrGenTesting, strings.Join(args, " "), dir, err, truncate(output))

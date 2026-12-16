@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package sourcecheck
 
 import (
 	"cmp"
@@ -21,59 +21,27 @@ import (
 
 const lintBinary = "golangci-lint"
 
-// defaultLintConfig is the configuration [Target.ShouldLint] uses without [WithLintConfig].
+// defaultLintConfig is the configuration [Lint] uses without LintOptions.Config.
 //
 //go:embed golangci.yml
 var defaultLintConfig []byte
 
-// WithLintConfig sets the golangci-lint configuration [Target.ShouldLint] uses, a YAML or JSON file.
-//
-// ShouldLint does not use the file as it is: see [Target.ShouldLint] for the settings it forces.
-func WithLintConfig(path string) Option {
-	return func(o *options) {
-		o.lintConfig = path
-	}
+// LintOptions configures [Lint].
+type LintOptions struct {
+	Config   string // a golangci-lint configuration file; empty for the embedded default
+	Binary   string // the golangci-lint binary; empty for golangci-lint on PATH
+	Required bool   // fail when the binary is missing, not only under CI
 }
 
-// WithLintBinary sets the golangci-lint binary [Target.ShouldLint] runs. The default is golangci-lint on PATH.
-func WithLintBinary(path string) Option {
-	return func(o *options) {
-		o.lintBinary = path
-	}
-}
-
-// WithLintRequired makes [Target.ShouldLint] fail when it cannot find golangci-lint.
-// Without it, a missing binary fails only when the CI environment variable is set.
-func WithLintRequired() Option {
-	return func(o *options) {
-		o.lintRequired = true
-	}
-}
-
-// ShouldLint runs golangci-lint on the target, and fails t when it reports an issue or does not run.
-//
-// It uses a configuration with the standard linters, or the file set by [WithLintConfig].
-// Either way it writes a copy that forces settings for generated code:
-//
-//   - linters.exclusions.generated is "disable": golangci-lint skips files marked "Code generated ... DO NOT EDIT."
-//     by default, and would check nothing;
-//   - an exclusion rule drops gomoddirectives issues on go.mod, where [Target.Prepare] writes replace directives;
-//   - run.relative-path-mode is "wd" unless set, so paths in the configuration are relative to [Target.Dir].
-//
-// It runs with --allow-parallel-runners, since every test lints its own target at the same time.
-//
-// When golangci-lint is not found, ShouldLint logs it and returns false without failing t,
-// unless [WithLintRequired] is set or the CI environment variable is set.
-// [WithPatterns] selects the packages, and [WithEnv] and [WithWorkspace] apply to the command.
-// ShouldLint returns true when golangci-lint ran and reported nothing.
-func (tg *Target) ShouldLint(t testing.TB, opts ...Option) bool {
+// Lint runs golangci-lint on the packages of r, and fails t when it reports an issue or does not run.
+// When golangci-lint is not found, it logs it and returns false, and fails t only when lo.Required
+// or the CI environment variable is set.
+func Lint(t testing.TB, r Run, lo LintOptions) bool {
 	t.Helper()
 
-	o := applyOptions(opts)
-
-	binary, err := exec.LookPath(cmp.Or(o.lintBinary, lintBinary))
+	binary, err := exec.LookPath(cmp.Or(lo.Binary, lintBinary))
 	if err != nil {
-		if o.lintRequired || os.Getenv("CI") != "" {
+		if lo.Required || os.Getenv("CI") != "" {
 			t.Errorf("gentesting: lint: %v", err)
 		} else {
 			t.Logf("gentesting: lint not run: %v", err)
@@ -82,7 +50,7 @@ func (tg *Target) ShouldLint(t testing.TB, opts ...Option) bool {
 		return false
 	}
 
-	config, err := lintConfig(o.lintConfig, t.TempDir())
+	config, err := lintConfig(lo.Config, t.TempDir())
 	if err != nil {
 		t.Errorf("gentesting: lint: %v", err)
 
@@ -95,11 +63,11 @@ func (tg *Target) ShouldLint(t testing.TB, opts ...Option) bool {
 		"--max-issues-per-linter", "0", "--max-same-issues", "0",
 		"--show-stats=false",
 		"--output.json.path", "stdout",
-	}, o.patterns...)
+	}, r.Patterns...)
 
 	cmd := exec.CommandContext(t.Context(), binary, args...)
-	cmd.Dir = tg.dir
-	cmd.Env = o.environ()
+	cmd.Dir = r.Dir
+	cmd.Env = r.Env
 
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
@@ -113,7 +81,7 @@ func (tg *Target) ShouldLint(t testing.TB, opts ...Option) bool {
 		}
 
 		t.Errorf("gentesting: golangci-lint %s did not run in %s: %v\n%s",
-			lintVersion(binary), tg.dir, err, truncate([]byte(stderr.String())))
+			lintVersion(binary), r.Dir, err, truncate([]byte(stderr.String())))
 
 		return false
 	}
@@ -124,16 +92,16 @@ func (tg *Target) ShouldLint(t testing.TB, opts ...Option) bool {
 
 	found := make([]finding, 0, len(report.Issues))
 	for _, issue := range report.Issues {
-		found = append(found, tg.finding(issue.position(tg.dir), issue.Text+" ("+issue.FromLinter+")"))
+		found = append(found, r.finding(issue.position(r.Dir), issue.Text+" ("+issue.FromLinter+")"))
 	}
 
 	t.Errorf("gentesting: golangci-lint %s failed in %s with %s:%s",
-		lintVersion(binary), tg.dir, cmp.Or(o.lintConfig, "the default configuration"), formatFindings(found, nil))
+		lintVersion(binary), r.Dir, cmp.Or(lo.Config, "the default configuration"), formatFindings(found, nil))
 
 	return false
 }
 
-// lintReport is the part of the JSON output of golangci-lint that ShouldLint reads.
+// lintReport is the part of the JSON output of golangci-lint that Lint reads.
 type lintReport struct {
 	Issues []lintIssue
 }
@@ -159,7 +127,8 @@ func (i lintIssue) position(dir string) token.Position {
 
 // lintConfig writes the configuration golangci-lint runs with to dir, and returns its path.
 //
-// It reads path, or the default configuration when path is empty, and forces the settings [Target.ShouldLint] lists.
+// It reads path, or the default configuration when path is empty, and forces the settings for generated code:
+// generated files linted, no gomoddirectives issues on go.mod, and paths relative to the working directory.
 func lintConfig(path, dir string) (string, error) {
 	data := defaultLintConfig
 	if path != "" {
@@ -253,4 +222,18 @@ func lintVersion(binary string) string {
 	lintVersions.Store(binary, version)
 
 	return version
+}
+
+const (
+	maxOutput = 4096  // caps the golangci-lint output kept in an error, in bytes
+	filePerm  = 0o600 // of the configuration copy
+)
+
+// truncate caps output at maxOutput bytes for an error message.
+func truncate(output []byte) []byte {
+	if len(output) <= maxOutput {
+		return output
+	}
+
+	return append(output[:maxOutput:maxOutput], "..."...)
 }
