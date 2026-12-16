@@ -5,6 +5,8 @@ package gentesting
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -25,7 +27,7 @@ func ByValue() MethodOption {
 	}
 }
 
-// Type checks the exported methods of a generated type. [Model] embeds it.
+// Type checks the exported methods of a generated type, and the fields and tags of a struct. [Model] embeds it.
 //
 // Every assertion reports a failure with t.Errorf naming the type, and returns false;
 // it returns true when the check holds.
@@ -116,6 +118,126 @@ func (c *Type) Implements(t testing.TB, iface reflect.Type, opts ...MethodOption
 	t.Errorf("gentesting: %s does not implement %s", c.entry.symbol, typeString(iface))
 
 	return false
+}
+
+// HasField checks that the type is a struct with the exported field name, promoted fields included,
+// of type typ written as for [Type.HasMethod].
+func (c *Type) HasField(t testing.TB, name, typ string) bool {
+	t.Helper()
+
+	sf, ok := c.field(t, name)
+	if !ok {
+		return false
+	}
+
+	if !matchesType(typ, sf.Type, c.entry.symbol.PkgPath) {
+		t.Errorf("gentesting: field %s.%s has type %s, want %s",
+			c.entry.symbol, name, typeStringIn(sf.Type, c.entry.symbol.PkgPath), typ)
+
+		return false
+	}
+
+	return true
+}
+
+// HasFieldType checks that the type is a struct with the exported field name, of type typ.
+func (c *Type) HasFieldType(t testing.TB, name string, typ reflect.Type) bool {
+	t.Helper()
+
+	sf, ok := c.field(t, name)
+	if !ok {
+		return false
+	}
+
+	if sf.Type != typ {
+		t.Errorf("gentesting: field %s.%s has type %s, want %s", c.entry.symbol, name, typeString(sf.Type), typeOrNil(typ))
+
+		return false
+	}
+
+	return true
+}
+
+// HasTag checks that the struct tag of the field name holds want under key, as a whole:
+// HasTag(t, "Tags", "json", "tags,omitempty").
+func (c *Type) HasTag(t testing.TB, field, key, want string) bool {
+	t.Helper()
+
+	got, ok := c.tag(t, field, key)
+	if !ok {
+		return false
+	}
+
+	if got != want {
+		t.Errorf("gentesting: field %s.%s has tag %s:%q, want %s:%q", c.entry.symbol, field, key, got, key, want)
+
+		return false
+	}
+
+	return true
+}
+
+// HasTagOption checks that the struct tag of the field name holds option under key, after the name:
+// HasTagOption(t, "Tags", "json", "omitempty") passes on `json:"tags,omitempty"`.
+func (c *Type) HasTagOption(t testing.TB, field, key, option string) bool {
+	t.Helper()
+
+	got, ok := c.tag(t, field, key)
+	if !ok {
+		return false
+	}
+
+	_, opts, _ := strings.Cut(got, ",")
+	if !slices.Contains(strings.Split(opts, ","), option) {
+		t.Errorf("gentesting: field %s.%s has tag %s:%q, want option %s", c.entry.symbol, field, key, got, option)
+
+		return false
+	}
+
+	return true
+}
+
+// field returns the exported field name of the struct type, or fails t.
+func (c *Type) field(t testing.TB, name string) (reflect.StructField, bool) {
+	t.Helper()
+
+	if !c.isType(t) {
+		return reflect.StructField{}, false
+	}
+
+	if !c.entry.IsStruct() {
+		t.Errorf("gentesting: %s is not a struct", c.entry.symbol)
+
+		return reflect.StructField{}, false
+	}
+
+	sf, ok := c.entry.structField(name)
+	if !ok {
+		t.Errorf("gentesting: %s has no field %s", c.entry.symbol, name)
+
+		return reflect.StructField{}, false
+	}
+
+	return sf, true
+}
+
+// tag returns the value of key in the struct tag of the field name, or fails t when the field or the key is missing.
+func (c *Type) tag(t testing.TB, field, key string) (string, bool) {
+	t.Helper()
+
+	sf, ok := c.field(t, field)
+	if !ok {
+		return "", false
+	}
+
+	got, ok := sf.Tag.Lookup(key)
+	if !ok {
+		t.Errorf("gentesting: field %s.%s has no %s tag", c.entry.symbol, field, key)
+
+		return "", false
+	}
+
+	return got, true
 }
 
 // method returns the type of the method name without its receiver, or fails t.
