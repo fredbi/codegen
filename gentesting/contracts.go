@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/go-openapi/codegen/gentesting/internal/contracts"
+	"github.com/go-openapi/testify/v2/assert"
 )
 
 type (
@@ -135,7 +136,9 @@ func NewStub(name string, funcType reflect.Type, reply func(args []Entry) []refl
 // NewServer returns the contract of the handler h, whose operations call stubs.
 func NewServer(h http.Handler, stubs ...*Stub) *Server { return contracts.NewServer(h, stubs...) }
 
-// FieldDiffs compares the fields of the struct entry, or of the struct it points to, with want,
-// and returns the differences. Each value is converted to the type of its field, and compared with the value
-// a pointer field points to.
-func FieldDiffs(entry Entry, want map[string]any) []string { return contracts.FieldDiffs(entry, want) }
+// AssertFields checks the fields of the struct entry, or of the struct it points to, and fails t once for each
+// field that differs from want. Each value is converted to the type of its field as for [Exports.ConstEquals],
+// and compared with the value a pointer field points to; nil wants a nil pointer.
+func AssertFields(t assert.T, entry Entry, want map[string]any) bool {
+	return contracts.AssertFields(t, entry, want)
+}

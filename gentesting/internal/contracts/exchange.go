@@ -4,18 +4,17 @@
 package contracts
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
 	"mime"
 	"net/http"
 	"net/url"
-	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/go-openapi/testify/v2/assert"
 )
 
 // Request is an HTTP request as plain data: what a test sends to a server, or expects a client to send.
@@ -116,46 +115,48 @@ func (r Request) HTTPRequest(ctx context.Context, base string) (*http.Request, e
 	return req, nil
 }
 
-// Match returns the differences between the request r expects and got, or nil.
-func (r Request) Match(got Recorded) []string {
-	var diffs []string
-	if r.Method != "" && r.Method != got.Method {
-		diffs = append(diffs, fmt.Sprintf("method %s, want %s", got.Method, r.Method))
+// Assert checks that got matches the request r expects, and fails t once for each difference.
+func (r Request) Assert(t assert.T, got Recorded) bool {
+	if h, ok := t.(interface{ Helper() }); ok {
+		h.Helper()
 	}
 
-	if r.Path != "" && r.Path != got.Path {
-		diffs = append(diffs, fmt.Sprintf("path %q, want %q", got.Path, r.Path))
+	ok := true
+	if r.Method != "" {
+		ok = assert.Equal(t, r.Method, got.Method, "method of %s", got) && ok
+	}
+
+	if r.Path != "" {
+		ok = assert.Equal(t, r.Path, got.Path, "path of %s", got) && ok
 	}
 
 	switch {
 	case r.RawQuery != "":
-		if r.RawQuery != got.RawQuery {
-			diffs = append(diffs, fmt.Sprintf("query %q, want %q", got.RawQuery, r.RawQuery))
-		}
+		ok = assert.Equal(t, r.RawQuery, got.RawQuery, "query of %s", got) && ok
 	case r.Query != nil:
-		gotQuery, err := url.ParseQuery(got.RawQuery)
-		if err != nil {
-			diffs = append(diffs, fmt.Sprintf("query %q: %v", got.RawQuery, err))
-		} else if !equalQuery(r.Query, gotQuery) {
-			diffs = append(diffs, fmt.Sprintf("query %v, want %v", sortedQuery(gotQuery), sortedQuery(r.Query)))
-		}
+		query, err := url.ParseQuery(got.RawQuery)
+		ok = assert.NoError(t, err, "query of %s", got) && assert.Equal(t, r.Query, query, "query of %s", got) && ok
 	}
 
-	diffs = append(diffs, matchHeader(r.Header, got.Header)...)
+	ok = assertHeader(t, r.Header, got) && ok
 
-	return append(diffs, matchBody(r.Body, got)...)
+	return assertBody(t, r.Body, got) && ok
 }
 
-// Match returns the differences between the response r expects and got, or nil.
-func (r Response) Match(got Recorded) []string {
-	var diffs []string
-	if r.Status != 0 && r.Status != got.Status {
-		diffs = append(diffs, fmt.Sprintf("status %d, want %d", got.Status, r.Status))
+// Assert checks that got matches the response r expects, and fails t once for each difference.
+func (r Response) Assert(t assert.T, got Recorded) bool {
+	if h, ok := t.(interface{ Helper() }); ok {
+		h.Helper()
 	}
 
-	diffs = append(diffs, matchHeader(r.Header, got.Header)...)
+	ok := true
+	if r.Status != 0 {
+		ok = assert.Equal(t, r.Status, got.Status, "status of %s", got) && ok
+	}
 
-	return append(diffs, matchBody(r.Body, got)...)
+	ok = assertHeader(t, r.Header, got) && ok
+
+	return assertBody(t, r.Body, got) && ok
 }
 
 // write writes the response to w, with "application/json" when it has a body and no Content-Type header.
@@ -191,74 +192,40 @@ func recordRequest(req *http.Request) (Recorded, error) {
 	}, nil
 }
 
-func matchHeader(want map[string]string, got http.Header) []string {
-	var diffs []string
-	for _, k := range slices.Sorted(maps.Keys(want)) {
-		values, ok := got[http.CanonicalHeaderKey(k)]
-		switch {
-		case !ok:
-			diffs = append(diffs, fmt.Sprintf("no header %s, want %q", k, want[k]))
-		case !slices.Contains(values, want[k]):
-			diffs = append(diffs, fmt.Sprintf("header %s %q, want %q", k, strings.Join(values, ", "), want[k]))
-		}
+func assertHeader(t assert.T, want map[string]string, got Recorded) bool {
+	if h, ok := t.(interface{ Helper() }); ok {
+		h.Helper()
 	}
 
-	return diffs
+	ok := true
+	for _, k := range slices.Sorted(maps.Keys(want)) {
+		ok = assert.Contains(t, got.Header.Values(k), want[k], "header %s of %s", k, got) && ok
+	}
+
+	return ok
 }
 
-func matchBody(want string, got Recorded) []string {
+// assertBody compares the bodies as JSON when got has a JSON content type, as text otherwise.
+func assertBody(t assert.T, want string, got Recorded) bool {
+	if h, ok := t.(interface{ Helper() }); ok {
+		h.Helper()
+	}
+
 	if want == "" {
-		return nil
+		return true
 	}
 
 	if isJSON(got.Header.Get("Content-Type")) {
-		var w, g any
-		if err := json.Unmarshal([]byte(want), &w); err != nil {
-			return []string{fmt.Sprintf("the expected body is not JSON: %v", err)}
-		}
-
-		if err := json.Unmarshal(got.Body, &g); err != nil || !reflect.DeepEqual(w, g) {
-			return []string{fmt.Sprintf("body %s, want %s", got.Body, want)}
-		}
-
-		return nil
+		return assert.JSONEq(t, want, string(got.Body), "body of %s", got)
 	}
 
-	if !bytes.Equal([]byte(want), got.Body) {
-		return []string{fmt.Sprintf("body %q, want %q", got.Body, want)}
-	}
-
-	return nil
+	return assert.Equal(t, want, string(got.Body), "body of %s", got)
 }
 
 func isJSON(contentType string) bool {
 	media, _, err := mime.ParseMediaType(contentType)
 
 	return err == nil && (media == "application/json" || strings.HasSuffix(media, "+json"))
-}
-
-func equalQuery(want, got url.Values) bool {
-	if len(want) != len(got) {
-		return false
-	}
-
-	for k, w := range want {
-		if !slices.Equal(w, got[k]) {
-			return false
-		}
-	}
-
-	return true
-}
-
-// sortedQuery writes a query with its keys sorted, for failure messages.
-func sortedQuery(q url.Values) string {
-	parts := make([]string, 0, len(q))
-	for _, k := range slices.Sorted(maps.Keys(q)) {
-		parts = append(parts, fmt.Sprintf("%s=%q", k, q[k]))
-	}
-
-	return "{" + strings.Join(parts, " ") + "}"
 }
 
 // statusOrOK returns status, or 200 when status is 0.

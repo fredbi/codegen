@@ -10,12 +10,12 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 	"github.com/go-openapi/codegen/gentesting/internal/typeutil"
+	"github.com/go-openapi/testify/v2/assert"
 )
 
 // Call is one call of a [Stub]: its name and its arguments.
@@ -105,19 +105,11 @@ func (s *Server) Serve(t testing.TB, req Request) Exchange {
 func (s *Server) Serves(t testing.TB, req Request, want Response) bool {
 	t.Helper()
 
-	ex := s.Serve(t, req)
-	if diffs := want.Match(ex.Response); len(diffs) > 0 {
-		t.Errorf("gentesting: %s %s: response %s:\n%s", req.Method, req.Path, ex.Response, formatDiffs(diffs))
-
-		return false
-	}
-
-	return true
+	return want.Assert(prefixed(t, req), s.Serve(t, req).Response)
 }
 
 // Binds checks that req reaches the stub named name, and that its first argument, the params of the operation,
-// holds these fields. Each value is converted to the type of its field as for [Exports.ConstEquals],
-// and compared with the value a pointer field points to. Fields left out are not checked.
+// holds these fields, as for [AssertFields]. Fields left out are not checked.
 func (s *Server) Binds(t testing.TB, req Request, name string, fields map[string]any) bool {
 	t.Helper()
 
@@ -135,14 +127,7 @@ func (s *Server) Binds(t testing.TB, req Request, name string, fields map[string
 		return false
 	}
 
-	diffs := FieldDiffs(ex.Calls[i].Args[0], fields)
-	if len(diffs) > 0 {
-		t.Errorf("gentesting: %s %s: %s got params:\n%s", req.Method, req.Path, name, formatDiffs(diffs))
-
-		return false
-	}
-
-	return true
+	return AssertFields(prefixed(t, req), ex.Calls[i].Args[0], fields)
 }
 
 // Refuses checks that the server answers req with status, without calling any stub, and that the matchers
@@ -157,10 +142,7 @@ func (s *Server) Refuses(t testing.TB, req Request, status int, matchers ...Erro
 		ok = false
 	}
 
-	if ex.Response.Status != status {
-		t.Errorf("gentesting: %s %s: status %d, want %d: %s", req.Method, req.Path, ex.Response.Status, status, ex.Response)
-		ok = false
-	}
+	ok = assert.Equal(prefixed(t, req), status, ex.Response.Status, "status of %s", ex.Response) && ok
 
 	refused := &RefusedError{Status: ex.Response.Status, Body: ex.Response.Body}
 	for _, m := range matchers {
@@ -173,44 +155,54 @@ func (s *Server) Refuses(t testing.TB, req Request, status int, matchers ...Erro
 	return ok
 }
 
-// FieldDiffs compares the fields of the struct entry, or of the struct it points to, with want,
-// and returns the differences. Each value is converted to the type of its field, and compared with the value
-// a pointer field points to.
-func FieldDiffs(entry symbols.Entry, want map[string]any) []string {
-	target, ok := entry.Elem()
-	if !ok {
-		return []string{"no value"}
+// AssertFields checks the fields of the struct entry, or of the struct it points to, and fails t once for each
+// field that differs from want. Each value is converted to the type of its field as for [Exports.ConstEquals],
+// and compared with the value a pointer field points to; nil wants a nil pointer.
+func AssertFields(t assert.T, entry symbols.Entry, want map[string]any) bool {
+	if h, ok := t.(interface{ Helper() }); ok {
+		h.Helper()
 	}
 
-	var diffs []string
+	target, ok := entry.Elem()
+	if !ok {
+		t.Errorf("gentesting: %s has no value", entry.Symbol().Name)
+
+		return false
+	}
+
+	ok = true
 	for _, name := range slices.Sorted(maps.Keys(want)) {
-		field, ok := target.Field(name)
-		if !ok {
-			diffs = append(diffs, "no field "+name)
+		field, found := target.Field(name)
+		if !found {
+			t.Errorf("gentesting: %s has no field %s", target.Symbol().Name, name)
+			ok = false
 
 			continue
 		}
 
-		if diff := fieldDiff(field.Value(), want[name], entry.Symbol().PkgPath); diff != "" {
-			diffs = append(diffs, name+": "+diff)
-		}
+		ok = assertField(t, name, field.Value(), want[name], entry.Symbol().PkgPath) && ok
 	}
 
-	return diffs
+	return ok
 }
 
-func fieldDiff(got reflect.Value, want any, local string) string {
+func assertField(t assert.T, name string, got reflect.Value, want any, local string) bool {
+	if h, ok := t.(interface{ Helper() }); ok {
+		h.Helper()
+	}
+
 	for got.Kind() == reflect.Pointer && (want == nil || reflect.TypeOf(want) != got.Type()) {
-		if want == nil {
-			if got.IsNil() {
-				return ""
-			}
+		switch {
+		case want == nil && got.IsNil():
+			return true
+		case want == nil:
+			t.Errorf("gentesting: field %s: %s, want nil", name, typeutil.FormatValue(got.Elem()))
 
-			return typeutil.FormatValue(got.Elem()) + ", want nil"
-		}
+			return false
+		case got.IsNil():
+			t.Errorf("gentesting: field %s: nil, want %v", name, want)
 
-		if got.IsNil() {
-			return fmt.Sprintf("nil, want %v", want)
+			return false
 		}
 
 		got = got.Elem()
@@ -218,16 +210,43 @@ func fieldDiff(got reflect.Value, want any, local string) string {
 
 	w, err := typeutil.ConvertWant(want, got.Type(), local)
 	if err != nil {
-		return err.Error()
+		t.Errorf("gentesting: field %s: %v", name, err)
+
+		return false
 	}
 
-	if !typeutil.EqualValues(got, w) {
-		return fmt.Sprintf("%s, want %s", typeutil.FormatValue(got), typeutil.FormatValue(w))
+	if typeutil.EqualValues(got, w) {
+		return true
 	}
 
-	return ""
+	if assert.Equal(t, w.Interface(), got.Interface(), "field %s", name) {
+		// reflect.DeepEqual and the Equal method of the type disagree
+		t.Errorf("gentesting: field %s: %s, want %s", name, typeutil.FormatValue(got), typeutil.FormatValue(w))
+	}
+
+	return false
 }
 
-func formatDiffs(diffs []string) string {
-	return "\t" + strings.Join(diffs, "\n\t")
+// prefixed returns t, with "METHOD /path?query: " ahead of each failure message.
+func prefixed(t testing.TB, req Request) assert.T {
+	target := req.Path
+	switch {
+	case req.RawQuery != "":
+		target += "?" + req.RawQuery
+	case len(req.Query) > 0:
+		target += "?" + req.Query.Encode()
+	}
+
+	return prefixT{TB: t, prefix: req.Method + " " + target + ": "}
+}
+
+type prefixT struct {
+	testing.TB
+
+	prefix string
+}
+
+func (p prefixT) Errorf(format string, args ...any) {
+	p.Helper()
+	p.TB.Errorf(p.prefix+format, args...)
 }
