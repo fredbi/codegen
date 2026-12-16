@@ -359,6 +359,9 @@ func argValue(arg any, param reflect.Type) (reflect.Value, error) {
 	return v, nil
 }
 
+// ValueEntry returns an entry holding v, such as an argument a stub received.
+func ValueEntry(v reflect.Value) Entry { return valueEntry(v) }
+
 // valueEntry returns an entry for a value, such as a result of [Entry.Call].
 func valueEntry(v reflect.Value) Entry {
 	t := v.Type()
