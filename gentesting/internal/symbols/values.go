@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"runtime/debug"
 
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
 	"github.com/go-openapi/codegen/gentesting/internal/typeutil"
 )
 
@@ -121,22 +122,22 @@ func (e Entry) Method(name string) (Entry, bool) {
 // Each argument is assigned to its parameter as is, with no conversion. An argument may also be
 // a [reflect.Value] or an [Entry], whose value is passed, or nil, which passes the zero value of the parameter.
 //
-// Call returns an error matching [ErrGenTesting] when the entry is not a function, when the arguments do not match
+// Call returns an error matching [errs.ErrGenTesting] when the entry is not a function, when the arguments do not match
 // the parameters, or when the function panics. The error for a panic holds the panic value and the stack.
 func (e Entry) Call(args ...any) (results []Entry, err error) {
 	if !e.IsFunction() || !e.rvalue.IsValid() || e.rvalue.IsNil() {
-		return nil, fmt.Errorf("%w: %s is not a function value", ErrGenTesting, e.symbol)
+		return nil, fmt.Errorf("%w: %s is not a function value", errs.ErrGenTesting, e.symbol)
 	}
 
 	in, err := callArgs(e.rtype, args)
 	if err != nil {
-		return nil, fmt.Errorf("%w: calling %s: %w", ErrGenTesting, e.symbol, err)
+		return nil, fmt.Errorf("%w: calling %s: %w", errs.ErrGenTesting, e.symbol, err)
 	}
 
 	defer func() {
 		if r := recover(); r != nil {
 			results = nil
-			err = fmt.Errorf("%w: %s panicked: %v\n%s", ErrGenTesting, e.symbol, r, debug.Stack())
+			err = fmt.Errorf("%w: %s panicked: %v\n%s", errs.ErrGenTesting, e.symbol, r, debug.Stack())
 		}
 	}()
 
@@ -151,16 +152,16 @@ func (e Entry) Call(args ...any) (results []Entry, err error) {
 
 // Set assigns v to the value of the entry, under the rules of [Entry.Call] for an argument.
 //
-// It returns an error matching [ErrGenTesting] when the value cannot be set: a constant, a function,
+// It returns an error matching [errs.ErrGenTesting] when the value cannot be set: a constant, a function,
 // or a type entry whose value was not obtained by lookup.
 func (e Entry) Set(v any) error {
 	if !e.rvalue.IsValid() || !e.rvalue.CanSet() {
-		return fmt.Errorf("%w: %s cannot be set", ErrGenTesting, e.symbol)
+		return fmt.Errorf("%w: %s cannot be set", errs.ErrGenTesting, e.symbol)
 	}
 
 	value, err := argValue(v, e.rtype)
 	if err != nil {
-		return fmt.Errorf("%w: setting %s: %w", ErrGenTesting, e.symbol, err)
+		return fmt.Errorf("%w: setting %s: %w", errs.ErrGenTesting, e.symbol, err)
 	}
 	e.rvalue.Set(value)
 
@@ -173,11 +174,11 @@ func (e Entry) Set(v any) error {
 // The entry must hold an addressable value: a type, a variable or a field.
 func (e Entry) DecodeJSON(data []byte) error {
 	if !e.rvalue.IsValid() || !e.rvalue.CanAddr() {
-		return fmt.Errorf("%w: %s cannot be decoded into", ErrGenTesting, e.symbol)
+		return fmt.Errorf("%w: %s cannot be decoded into", errs.ErrGenTesting, e.symbol)
 	}
 
 	if err := json.Unmarshal(data, e.rvalue.Addr().Interface()); err != nil {
-		return fmt.Errorf("%w: decoding %s: %w", ErrGenTesting, e.symbol, err)
+		return fmt.Errorf("%w: decoding %s: %w", errs.ErrGenTesting, e.symbol, err)
 	}
 
 	return nil
@@ -189,7 +190,7 @@ func (e Entry) DecodeJSON(data []byte) error {
 // when the entry's value is addressable.
 func (e Entry) EncodeJSON() ([]byte, error) {
 	if !e.rvalue.IsValid() || !e.rvalue.CanInterface() {
-		return nil, fmt.Errorf("%w: %s has no value to encode", ErrGenTesting, e.symbol)
+		return nil, fmt.Errorf("%w: %s has no value to encode", errs.ErrGenTesting, e.symbol)
 	}
 
 	v := e.rvalue.Interface()
@@ -199,7 +200,7 @@ func (e Entry) EncodeJSON() ([]byte, error) {
 
 	data, err := json.Marshal(v)
 	if err != nil {
-		return nil, fmt.Errorf("%w: encoding %s: %w", ErrGenTesting, e.symbol, err)
+		return nil, fmt.Errorf("%w: encoding %s: %w", errs.ErrGenTesting, e.symbol, err)
 	}
 
 	return data, nil

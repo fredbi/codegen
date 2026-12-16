@@ -16,6 +16,7 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"github.com/go-openapi/codegen/gentesting/internal/modules"
 	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 )
@@ -89,7 +90,7 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 	table, err := openPlugin(object)
 	if err != nil {
 		if info, ok := debug.ReadBuildInfo(); ok {
-			err = versionHint(err, info.Deps, readTargetModFile(abs))
+			err = modules.VersionHint(err, info.Deps, modules.ReadTargetModFile(abs))
 		}
 
 		return nil, err

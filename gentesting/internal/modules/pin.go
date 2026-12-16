@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package modules
 
 import (
 	"errors"
@@ -12,8 +12,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
 	"golang.org/x/mod/modfile"
 )
+
+// filePerm is the mode of the go.mod PinHostVersions rewrites.
+const filePerm = 0o600
 
 // PinHostVersions requires, in the go.mod in dir, every module the test binary links, at the version it links.
 //
@@ -28,22 +32,22 @@ import (
 // The test binary's main module is not pinned.
 //
 // PinHostVersions overwrites a version the go.mod already requires for a pinned module.
-// It returns an error matching [ErrGenTesting] when dir has no go.mod, or when the binary carries no build information.
+// It returns an error matching [errs.ErrGenTesting] when dir has no go.mod, or when the binary carries no build information.
 func PinHostVersions(dir string) error {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
-		return fmt.Errorf("%w: the test binary carries no build information", ErrGenTesting)
+		return fmt.Errorf("%w: the test binary carries no build information", errs.ErrGenTesting)
 	}
 
 	gomod := filepath.Join(dir, "go.mod")
 	data, err := os.ReadFile(gomod)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	f, err := modfile.Parse(gomod, data, nil)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	if err := pinVersions(f, info.Deps, hostModuleRoot); err != nil {
@@ -53,11 +57,11 @@ func PinHostVersions(dir string) error {
 	f.Cleanup()
 	out, err := f.Format()
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	if err := os.WriteFile(gomod, out, filePerm); err != nil { //nolint:gosec // dir is the caller's generated module, rewritten on purpose
-		return fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	return nil
@@ -78,7 +82,7 @@ func pinVersions(f *modfile.File, deps []*debug.Module, root func() (string, err
 		}
 
 		if err := f.AddRequire(dep.Path, dep.Version); err != nil {
-			return fmt.Errorf("%w: %w", ErrGenTesting, err)
+			return fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 		}
 
 		if dep.Replace == nil {
@@ -100,7 +104,7 @@ func pinVersions(f *modfile.File, deps []*debug.Module, root func() (string, err
 		}
 
 		if err := f.AddReplace(dep.Path, "", newPath, newVersion); err != nil {
-			return fmt.Errorf("%w: %w", ErrGenTesting, err)
+			return fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 		}
 	}
 
@@ -111,7 +115,7 @@ func pinVersions(f *modfile.File, deps []*debug.Module, root func() (string, err
 func hostModuleRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return "", fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	for {
@@ -121,17 +125,17 @@ func hostModuleRoot() (string, error) {
 
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("%w: no go.mod above the working directory, to resolve a relative replace", ErrGenTesting)
+			return "", fmt.Errorf("%w: no go.mod above the working directory, to resolve a relative replace", errs.ErrGenTesting)
 		}
 		dir = parent
 	}
 }
 
-// versionHint explains a plugin that fails to load because a package has another version than in the test binary.
+// VersionHint explains a plugin that fails to load because a package has another version than in the test binary.
 //
 // It names the module of the package, its version in the test binary, and its version in the go.mod of the target
 // when the go.mod requires it. It returns err unchanged when err is not about a package version.
-func versionHint(err error, deps []*debug.Module, target *modfile.File) error {
+func VersionHint(err error, deps []*debug.Module, target *modfile.File) error {
 	const marker = "different version of package "
 
 	msg := err.Error()
@@ -181,8 +185,8 @@ func versionHint(err error, deps []*debug.Module, target *modfile.File) error {
 		"call PinHostVersions before go mod tidy", err, host.Path, hostVersion, targetVersion)
 }
 
-// readTargetModFile parses the go.mod of the module that holds dir, or returns nil.
-func readTargetModFile(dir string) *modfile.File {
+// ReadTargetModFile parses the go.mod of the module that holds dir, or returns nil.
+func ReadTargetModFile(dir string) *modfile.File {
 	for {
 		gomod := filepath.Join(dir, "go.mod")
 		if data, err := os.ReadFile(gomod); err == nil {

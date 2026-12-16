@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package modules
 
 import (
 	"errors"
@@ -10,6 +10,7 @@ import (
 	"runtime/debug"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 	"golang.org/x/mod/modfile"
@@ -61,8 +62,8 @@ func TestPinVersions(t *testing.T) {
 	t.Run("relative replace without a host root", func(t *testing.T) {
 		f, err := modfile.Parse("go.mod", []byte("module example.com/target\n"), nil)
 		require.NoError(t, err)
-		err = pinVersions(f, deps[2:3], func() (string, error) { return "", ErrGenTesting })
-		require.ErrorIs(t, err, ErrGenTesting)
+		err = pinVersions(f, deps[2:3], func() (string, error) { return "", errs.ErrGenTesting })
+		require.ErrorIs(t, err, errs.ErrGenTesting)
 	})
 }
 
@@ -77,7 +78,7 @@ func TestVersionHint(t *testing.T) {
 
 	t.Run("module version", func(t *testing.T) {
 		err := errors.New(`plugin.Open("p"): plugin was built with a different version of package github.com/go-openapi/strfmt/internal/countries`)
-		hint := versionHint(err, deps, target)
+		hint := VersionHint(err, deps, target)
 		require.ErrorIs(t, hint, err)
 		assert.ErrorContains(t, hint, "the test binary links github.com/go-openapi/strfmt v0.27.4, the generated code requires v0.27.5")
 		assert.ErrorContains(t, hint, "PinHostVersions")
@@ -85,21 +86,21 @@ func TestVersionHint(t *testing.T) {
 
 	t.Run("longest module path, replaced in the host", func(t *testing.T) {
 		err := errors.New("plugin was built with a different version of package github.com/go-openapi/swag/conv")
-		hint := versionHint(err, deps, nil)
+		hint := VersionHint(err, deps, nil)
 		assert.ErrorContains(t, hint, "links github.com/go-openapi/swag/conv v0.29.3 => /src/swag/conv, the generated code requires another version")
 	})
 
 	t.Run("standard library", func(t *testing.T) {
 		err := errors.New("plugin was built with a different version of package internal/race")
-		assert.ErrorContains(t, versionHint(err, deps, target), "different Go toolchains or with different flags")
+		assert.ErrorContains(t, VersionHint(err, deps, target), "different Go toolchains or with different flags")
 	})
 
 	t.Run("unrelated errors are unchanged", func(t *testing.T) {
 		err := errors.New("plugin.Open: realpath failed")
-		assert.Equal(t, err, versionHint(err, deps, target))
+		assert.Equal(t, err, VersionHint(err, deps, target))
 
 		err = errors.New("plugin was built with a different version of package example.com/unknown")
-		assert.Equal(t, err, versionHint(err, deps, target))
+		assert.Equal(t, err, VersionHint(err, deps, target))
 	})
 }
 
@@ -107,7 +108,7 @@ func TestHostModuleRoot(t *testing.T) {
 	root, err := hostModuleRoot()
 	require.NoError(t, err)
 	assert.FileExists(t, filepath.Join(root, "go.mod"))
-	assert.FileExists(t, filepath.Join(root, "pin.go"), "the module of the working directory")
+	assert.FileExists(t, filepath.Join(root, "internal", "modules", "pin.go"), "the module of the working directory")
 }
 
 func TestReadTargetModFile(t *testing.T) {
@@ -116,10 +117,10 @@ func TestReadTargetModFile(t *testing.T) {
 	require.NoError(t, os.MkdirAll(sub, 0o750))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/target\n"), 0o600))
 
-	f := readTargetModFile(sub)
+	f := ReadTargetModFile(sub)
 	require.NotNil(t, f)
 	assert.Equal(t, "example.com/target", f.Module.Mod.Path)
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("not a go.mod\n"), 0o600))
-	assert.Nil(t, readTargetModFile(dir))
+	assert.Nil(t, ReadTargetModFile(dir))
 }
