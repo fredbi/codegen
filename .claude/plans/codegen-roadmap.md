@@ -1,5 +1,5 @@
 > [!NOTE]
-> Last revision: 2026-12-09 (r4: gentesting plan written and parked)
+> Last revision: 2026-12-09 (r5: v0.0.11 released with #80; go-swagger uses `InitModule`; gentesting resumed)
 
 # codegen: the launchpad to v2
 
@@ -23,14 +23,15 @@ go-swagger is the right stage for the rehearsal. It already holds most of the us
 or buggy form and at considerable complexity, so a block that simplifies it there has been tested against reality. It is
 also released and used, which turns the rehearsal into deployment.
 
-Where things stand on 2026-12-08:
+Where things stand on 2026-12-09:
 
-* codegen is released up to **v0.0.10** (2026-12-07). #80 (`ImportSet`, standalone `InitModule` / `TidyModule`) is merged
-  and unreleased. **No codegen release until go-swagger integrates #80 through a local `replace`.**
-* go-swagger **master** runs on codegen v0.0.10: `templates-repo` (#3545), `formatting` + gofumpt (#3546), `mangling`
+* codegen is released up to **v0.0.11** (2026-12-09), which carries #80 (`ImportSet`, standalone `InitModule` /
+  `TidyModule`) and `mangling.WithKeepCapsRuns` (#83).
+* go-swagger **master** runs on codegen v0.0.11. It uses `genapp.InitModule` for `--init-module` (#3585) and in
+  `gentest.GoModInit`. First lot, from v0.0.10: `templates-repo` (#3545), `formatting` + gofumpt (#3546), `mangling`
   (#3550), `funcmaps` (#3551). This first lot ships with go-swagger **v0.37.0**, not tagged yet (last tag v0.36.8);
   the doc site already carries a "Migrate to v0.37.0" page (#3561).
-* `genapp` is the one block go-swagger does not use yet, and the last lot: it ships with go-swagger **v0.38.0**, likely
+* The rest of `genapp` (render loop, `TidyModule`, `ImportSet`) is the last lot: it ships with go-swagger **v0.38.0**, likely
   end of December 2026. `generator/renderer.go` carries a NOTE saying the render loop will be delegated to it.
 
 ## Plans
@@ -39,7 +40,7 @@ Where things stand on 2026-12-08:
 |---|---|---|
 | [templates-repo-v2.md](templates-repo-v2.md) | 1 | ⏳ released and adopted; 2 tests left |
 | [templates-repo-document.md](templates-repo-document.md) | 1 | ⏳ shipped; corpus fixture, doc-site layout, 1 analysis gap left |
-| [gentesting.md](gentesting.md) | 3 | 🔍 r2, parked 2026-12-09: backend and black-box scope settled; lint open; nothing built |
+| [gentesting.md](gentesting.md) | 3 | 🔍 r4, 2026-12-09: contracts are the deliverable; runner, driver, contracts split; nothing built |
 | [gentesting-deferral-probe.md](gentesting-deferral-probe.md) | 3 | companion: the `t.Parallel()` deferral probe |
 | [deconflicters-package.md](deconflicters-package.md) | 6 | 🔍 for review, nothing built |
 | [deconflicters-survey.md](deconflicters-survey.md) | 6 | context for the above; package-level references stale since 418e80c69 |
@@ -68,10 +69,11 @@ Where things stand on 2026-12-08:
    3. ✅ `mangling` — #3550
    4. ✅ `funcmaps` — #3551, go-swagger's own funcmaps reduced to a dispatcher over codegen
    5. ⏳ `genapp` — the render loop, go.mod init and tidy, and the imported-packages list
-      * ⏳ go-swagger integrates #80 through a local `replace`: `genapp.InitModule`, `genapp.TidyModule`, and
-        `ImportSet` or `ImportsReport.External` in place of the hard-coded list of packages it prints
+      * ✅ `genapp.InitModule` for `--init-module` (#3585) and in `gentest.GoModInit`, on codegen v0.0.11
+      * 📝 `genapp.TidyModule`, and `ImportSet` or `ImportsReport.External` in place of the hard-coded list of
+        packages go-swagger prints
       * 📝 go-swagger passes `WithGoVersion` explicitly: the default follows the toolchain that built the binary
-      * 📝 then cut a codegen release
+      * ✅ codegen v0.0.11 released (2026-12-09)
    6. ⏳ go-swagger v0.37.0 ships steps 1 to 4 (not tagged on 2026-12-08)
    7. 📝 go-swagger v0.38.0 ships step 5, `genapp` — likely end of December 2026
    8. ⏳ 🔍 write down what the handover cannot use: that list is the specification for streams 3 to 6
@@ -128,10 +130,9 @@ Where things stand on 2026-12-08:
 
 In priority order.
 
-1. ⚠️ **go-swagger integrates `genapp`** through a local `replace` (stream 2.5), starting with the standalone
-   `InitModule` / `TidyModule` and the imported-packages list. API tweaks to #80 are still free until the release
-2. 📝 **Cut the codegen release** once that works, so go-swagger v0.38.0 (likely end of December) can require it.
-   v0.37.0 needs nothing new from codegen: it runs on v0.0.10
+1. ⚠️ **go-swagger integrates the rest of `genapp`** (stream 2.5): `TidyModule` and the imported-packages list.
+   `InitModule` is done (#3585)
+2. ✅ **Codegen v0.0.11 released** (2026-12-09) with #80
 3. 📝 🏁 **The corpus fixture**, shared by two plans: a determinism test and a golden naming/dependency test in
    [templates-repo-v2.md](templates-repo-v2.md), and the analyser numbers in
    [templates-repo-document.md](templates-repo-document.md)
@@ -164,7 +165,7 @@ In priority order.
   [templates-repo-v2.md](templates-repo-v2.md) and the archived templates-repo plans
 * ✅ `ImportSet`, `IsStandardLibrary`, standalone `InitModule` / `TidyModule` (#80, 2026-12-08) ⭐⭐ —
   [genapp-import-set.md](archives/genapp-import-set.md)
-* ✅ Released v0.0.2 (2026-09-03) through v0.0.10 (2026-12-07)
+* ✅ Released v0.0.2 (2026-09-03) through v0.0.11 (2026-12-09)
 
 ### Stream 2 — Integration
 
