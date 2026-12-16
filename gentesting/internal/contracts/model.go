@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package contracts
 
 import (
 	"encoding/json"
@@ -11,13 +11,15 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 )
 
 // Validator validates a decoded value. It returns nil when the value is valid.
 //
-// The model contract calls it after decoding. Reach the value with [As], for instance to call a generated
+// The model contract calls it after decoding. Reach the value with [symbols.As], for instance to call a generated
 // Validate method.
-type Validator func(value Entry) error
+type Validator func(value symbols.Entry) error
 
 // ErrorMatcher checks the error of a rejected document.
 //
@@ -83,8 +85,8 @@ type Model struct {
 
 // NewModel returns the contract of the type entry.
 //
-// Every assertion fails when entry is not a type with a value, such as a function or an empty [Entry].
-func NewModel(entry Entry, opts ...ModelOption) *Model {
+// Every assertion fails when entry is not a type with a value, such as a function or an empty [symbols.Entry].
+func NewModel(entry symbols.Entry, opts ...ModelOption) *Model {
 	m := &Model{Type: NewType(entry)}
 	for _, apply := range opts {
 		apply(m)
@@ -200,7 +202,7 @@ func (m *Model) marshals(t testing.TB, doc, want, what string) bool {
 }
 
 // check decodes doc into a new value, then validates it.
-func (m *Model) check(doc string) (Entry, error) {
+func (m *Model) check(doc string) (symbols.Entry, error) {
 	value := m.entry.New()
 	if err := json.Unmarshal([]byte(doc), value.Value().Addr().Interface()); err != nil {
 		return value, &RejectError{Stage: StageDecode, Err: err}

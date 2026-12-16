@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package contracts
 
 import (
 	"reflect"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 	"github.com/go-openapi/codegen/gentesting/internal/typeutil"
 )
 
@@ -34,19 +35,19 @@ func ByValue() MethodOption {
 // Every assertion reports a failure with t.Errorf naming the type, and returns false;
 // it returns true when the check holds.
 type Type struct {
-	entry Entry
+	entry symbols.Entry
 }
 
-// NewType returns the checks of the type entry, such as one from [Package.Type].
+// NewType returns the checks of the type entry, such as one from [symbols.Package.Type].
 //
 // Every assertion fails when entry is not a type with a value.
-func NewType(entry Entry) *Type {
+func NewType(entry symbols.Entry) *Type {
 	return &Type{entry: entry}
 }
 
 // HasMethod checks that the type has the method name, with this signature.
 //
-// Write the signature without the receiver, as [Entry.TypeString] writes a type: "func() *Model",
+// Write the signature without the receiver, as [symbols.Entry.TypeString] writes a type: "func() *Model",
 // "func(context.Context) error". Types of the package under test may be written with their bare name.
 func (c *Type) HasMethod(t testing.TB, name, signature string, opts ...MethodOption) bool {
 	t.Helper()
@@ -200,24 +201,24 @@ func (c *Type) HasTagOption(t testing.TB, field, key, option string) bool {
 }
 
 // field returns the exported field name of the struct type, or fails t.
-func (c *Type) field(t testing.TB, name string) (Entry, bool) {
+func (c *Type) field(t testing.TB, name string) (symbols.Entry, bool) {
 	t.Helper()
 
 	if !c.isType(t) {
-		return Entry{}, false
+		return symbols.Entry{}, false
 	}
 
 	if !c.entry.IsStruct() {
 		t.Errorf("gentesting: %s is not a struct", c.entry.Symbol())
 
-		return Entry{}, false
+		return symbols.Entry{}, false
 	}
 
 	f, ok := c.entry.Field(name)
 	if !ok {
 		t.Errorf("gentesting: %s has no field %s", c.entry.Symbol(), name)
 
-		return Entry{}, false
+		return symbols.Entry{}, false
 	}
 
 	return f, true
@@ -278,7 +279,7 @@ func (c *Type) method(t testing.TB, name string, opts []MethodOption) (reflect.T
 func (c *Type) isType(t testing.TB) bool {
 	t.Helper()
 
-	if c.entry.Symbol().Kind != SymbolType || !c.entry.IsValid() {
+	if c.entry.Symbol().Kind != symbols.SymbolType || !c.entry.IsValid() {
 		t.Errorf("gentesting: %s is not a type with a value", c.entry.Symbol())
 
 		return false
