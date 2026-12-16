@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
 	yaml "go.yaml.in/yaml/v3"
 )
 
@@ -81,7 +82,7 @@ func Lint(t testing.TB, r Run, lo LintOptions) bool {
 		}
 
 		t.Errorf("gentesting: golangci-lint %s did not run in %s: %v\n%s",
-			lintVersion(binary), r.Dir, err, truncate([]byte(stderr.String())))
+			lintVersion(binary), r.Dir, err, errs.Truncate([]byte(stderr.String())))
 
 		return false
 	}
@@ -224,16 +225,5 @@ func lintVersion(binary string) string {
 	return version
 }
 
-const (
-	maxOutput = 4096  // caps the golangci-lint output kept in an error, in bytes
-	filePerm  = 0o600 // of the configuration copy
-)
-
-// truncate caps output at maxOutput bytes for an error message.
-func truncate(output []byte) []byte {
-	if len(output) <= maxOutput {
-		return output
-	}
-
-	return append(output[:maxOutput:maxOutput], "..."...)
-}
+// filePerm is the mode of the configuration copy.
+const filePerm = 0o600

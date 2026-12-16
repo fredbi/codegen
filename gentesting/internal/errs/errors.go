@@ -16,3 +16,15 @@ const (
 	// ErrNotSupported is returned by a backend when the platform or the test binary cannot load Go plugins.
 	ErrNotSupported Error = "go plugins are not supported"
 )
+
+// MaxOutput caps the output of a command kept in an error, in bytes.
+const MaxOutput = 4096
+
+// Truncate caps output at [MaxOutput] bytes, followed by "...". It does not modify output.
+func Truncate(output []byte) []byte {
+	if len(output) <= MaxOutput {
+		return output
+	}
+
+	return append(output[:MaxOutput:MaxOutput], "..."...)
+}
