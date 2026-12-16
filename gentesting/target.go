@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/modules"
 	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/codegen/gentesting/internal/sourcecheck"
 )
@@ -67,7 +68,7 @@ func (tg *Target) Prepare(t testing.TB, opts ...Option) {
 		tg.goCommand(t, o, "mod", "init", tg.modulePath)
 	}
 
-	if err := PinHostVersions(tg.dir); err != nil {
+	if err := modules.PinHostVersions(tg.dir); err != nil {
 		t.Fatalf("gentesting: %v", err)
 	}
 

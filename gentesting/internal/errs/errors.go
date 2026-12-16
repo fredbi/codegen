@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package symbols
+// Package errs holds the sentinel errors of gentesting and its backends.
+package errs
 
 // Error is a string that implements error, so a sentinel below can be a constant.
 type Error string

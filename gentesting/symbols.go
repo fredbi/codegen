@@ -3,7 +3,11 @@
 
 package gentesting
 
-import "github.com/go-openapi/codegen/gentesting/internal/symbols"
+import (
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
+	"github.com/go-openapi/codegen/gentesting/internal/modules"
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
+)
 
 type (
 	// Driver gives access to the exported symbols of the packages loaded by [Build].
@@ -24,7 +28,7 @@ type (
 	SymbolKind = symbols.SymbolKind
 
 	// Error is a string that implements error, so a sentinel can be a constant.
-	Error = symbols.Error
+	Error = errs.Error
 )
 
 // Kinds of symbols. The kinds from [SymbolField] on, and some [SymbolType] entries, come from [Entry] methods,
@@ -42,11 +46,17 @@ const (
 
 const (
 	// ErrGenTesting matches every error [Build] returns.
-	ErrGenTesting = symbols.ErrGenTesting
+	ErrGenTesting = errs.ErrGenTesting
 
 	// ErrNotSupported is returned by [Build] when the platform or the test binary cannot load Go plugins.
-	ErrNotSupported = symbols.ErrNotSupported
+	ErrNotSupported = errs.ErrNotSupported
 )
 
 // As returns the value of the entry as a T, usually an interface type the test binary knows. See [symbols.As].
 func As[T any](e Entry) (T, bool) { return symbols.As[T](e) }
+
+// PinHostVersions requires, in the go.mod in dir, every module the test binary links, at the version it links.
+// See [modules.PinHostVersions].
+//
+// It returns an error matching [ErrGenTesting] when dir has no go.mod, or when the binary carries no build information.
+func PinHostVersions(dir string) error { return modules.PinHostVersions(dir) }
