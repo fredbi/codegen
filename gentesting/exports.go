@@ -141,12 +141,12 @@ func (x *Exports) symbol(t testing.TB, name string, kind SymbolKind) (Entry, boo
 		t.Errorf("gentesting: %s has no %s %s", x.pkg.Path, kind, name)
 
 		return Entry{}, false
-	case e.symbol.Kind != kind:
-		t.Errorf("gentesting: %s is a %s, want a %s", e.symbol, e.symbol.Kind, kind)
+	case e.Symbol().Kind != kind:
+		t.Errorf("gentesting: %s is a %s, want a %s", e.Symbol(), e.Symbol().Kind, kind)
 
 		return Entry{}, false
 	case kind != SymbolType && !e.IsValid():
-		t.Errorf("gentesting: %s %s cannot be loaded from the plugin", kind, e.symbol)
+		t.Errorf("gentesting: %s %s cannot be loaded from the plugin", kind, e.Symbol())
 
 		return Entry{}, false
 	}
@@ -162,8 +162,8 @@ func (x *Exports) hasNamed(t testing.TB, name string, kind SymbolKind, typ strin
 		return false
 	}
 
-	if !typeutil.MatchesType(typ, e.rtype, x.local()) {
-		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.symbol, typeutil.TypeStringIn(e.rtype, x.local()), typ)
+	if !typeutil.MatchesType(typ, e.Type(), x.local()) {
+		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.Symbol(), typeutil.TypeStringIn(e.Type(), x.local()), typ)
 
 		return false
 	}
@@ -179,8 +179,8 @@ func (x *Exports) hasTyped(t testing.TB, name string, kind SymbolKind, typ refle
 		return false
 	}
 
-	if e.rtype != typ {
-		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.symbol, typeutil.TypeString(e.rtype), typeOrNil(typ))
+	if e.Type() != typ {
+		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.Symbol(), typeutil.TypeString(e.Type()), typeOrNil(typ))
 
 		return false
 	}
@@ -203,15 +203,15 @@ func (x *Exports) equals(t testing.TB, name string, kind SymbolKind, want any) b
 func (x *Exports) holds(t testing.TB, e Entry, want any) bool {
 	t.Helper()
 
-	w, err := typeutil.ConvertWant(want, e.rtype, x.local())
+	w, err := typeutil.ConvertWant(want, e.Type(), x.local())
 	if err != nil {
-		t.Errorf("gentesting: %s %s: %v", e.symbol.Kind, e.symbol, err)
+		t.Errorf("gentesting: %s %s: %v", e.Symbol().Kind, e.Symbol(), err)
 
 		return false
 	}
 
-	if !typeutil.EqualValues(e.rvalue, w) {
-		t.Errorf("gentesting: %s = %s, want %s", e.symbol, typeutil.FormatValue(e.rvalue), typeutil.FormatValue(w))
+	if !typeutil.EqualValues(e.Value(), w) {
+		t.Errorf("gentesting: %s = %s, want %s", e.Symbol(), typeutil.FormatValue(e.Value()), typeutil.FormatValue(w))
 
 		return false
 	}
@@ -238,8 +238,8 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 			continue
 		}
 
-		e, _ := x.pkg.lookup(s.Name, kind)
-		if e.IsValid() && typeutil.MatchesType(typ, e.rtype, x.local()) {
+		e, _ := x.pkg.Lookup(s.Name)
+		if e.IsValid() && typeutil.MatchesType(typ, e.Type(), x.local()) {
 			declared = append(declared, e)
 		}
 	}
@@ -252,15 +252,15 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 
 	ok := true
 	for _, e := range declared {
-		if e.rtype.Kind() == reflect.Interface || !e.rtype.Comparable() {
+		if e.Type().Kind() == reflect.Interface || !e.Type().Comparable() {
 			t.Errorf("gentesting: enum %s: %s is an interface or not comparable; check it with Package.Const or Package.Var",
-				name, typeutil.TypeStringIn(e.rtype, x.local()))
+				name, typeutil.TypeStringIn(e.Type(), x.local()))
 
 			return false
 		}
 
-		if _, listed := values[e.symbol.Name]; !listed {
-			t.Errorf("gentesting: enum %s: unexpected %s %s = %s", name, kind, e.symbol.Name, typeutil.FormatValue(e.rvalue))
+		if _, listed := values[e.Symbol().Name]; !listed {
+			t.Errorf("gentesting: enum %s: unexpected %s %s = %s", name, kind, e.Symbol().Name, typeutil.FormatValue(e.Value()))
 			ok = false
 		}
 	}
@@ -279,7 +279,7 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 			continue
 		}
 
-		i := slices.IndexFunc(declared, func(e Entry) bool { return e.symbol.Name == key })
+		i := slices.IndexFunc(declared, func(e Entry) bool { return e.Symbol().Name == key })
 		if i < 0 {
 			ok = x.missing(t, name, kind, key) && ok
 
@@ -301,12 +301,12 @@ func (x *Exports) missing(t testing.TB, enum string, kind SymbolKind, name strin
 	switch {
 	case !ok:
 		t.Errorf("gentesting: enum %s: %s has no %s %s", enum, x.pkg.Path, kind, name)
-	case e.symbol.Kind != kind:
-		t.Errorf("gentesting: enum %s: %s is a %s, want a %s", enum, e.symbol, e.symbol.Kind, kind)
+	case e.Symbol().Kind != kind:
+		t.Errorf("gentesting: enum %s: %s is a %s, want a %s", enum, e.Symbol(), e.Symbol().Kind, kind)
 	case !e.IsValid():
-		t.Errorf("gentesting: enum %s: %s %s cannot be loaded from the plugin", enum, kind, e.symbol)
+		t.Errorf("gentesting: enum %s: %s %s cannot be loaded from the plugin", enum, kind, e.Symbol())
 	default:
-		t.Errorf("gentesting: enum %s: %s %s has type %s", enum, kind, e.symbol, typeutil.TypeStringIn(e.rtype, x.local()))
+		t.Errorf("gentesting: enum %s: %s %s has type %s", enum, kind, e.Symbol(), typeutil.TypeStringIn(e.Type(), x.local()))
 	}
 
 	return false

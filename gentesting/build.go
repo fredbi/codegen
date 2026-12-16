@@ -15,6 +15,8 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 )
 
 const (
@@ -93,15 +95,16 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 	}
 
 	for _, pkg := range pkgs {
-		pkg.values = table[pkg.Path]
-		for _, s := range pkg.symbols {
-			if _, ok := pkg.values[s.Name]; reexportable(s.Object) && !ok {
+		values := table[pkg.Path]
+		pkg.SetValues(values)
+		for s := range pkg.Symbols() {
+			if _, ok := values[s.Name]; reexportable(s.Object) && !ok {
 				return nil, fmt.Errorf("%w: the plugin does not export %s", ErrGenTesting, s)
 			}
 		}
 	}
 
-	return newDriver(pkgs), nil
+	return symbols.NewDriver(pkgs), nil
 }
 
 // buildPlugin writes the bootstrap source into work and builds the plugin from dir. It returns the path of the plugin.

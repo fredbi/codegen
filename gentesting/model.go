@@ -102,7 +102,7 @@ func (m *Model) Accepts(t testing.TB, doc string) bool {
 	}
 
 	if _, err := m.check(doc); err != nil {
-		t.Errorf("%s should accept %s: %v", m.entry.symbol, doc, err)
+		t.Errorf("%s should accept %s: %v", m.entry.Symbol(), doc, err)
 
 		return false
 	}
@@ -122,7 +122,7 @@ func (m *Model) Rejects(t testing.TB, doc string, matchers ...ErrorMatcher) bool
 
 	_, err := m.check(doc)
 	if err == nil {
-		t.Errorf("%s should reject %s: it decoded and validated", m.entry.symbol, doc)
+		t.Errorf("%s should reject %s: it decoded and validated", m.entry.Symbol(), doc)
 
 		return false
 	}
@@ -136,7 +136,7 @@ func (m *Model) Rejects(t testing.TB, doc string, matchers ...ErrorMatcher) bool
 
 	if len(mismatches) > 0 {
 		t.Errorf("%s should reject %s as expected, got %v\n%s",
-			m.entry.symbol, doc, err, strings.Join(mismatches, "\n"))
+			m.entry.Symbol(), doc, err, strings.Join(mismatches, "\n"))
 
 		return false
 	}
@@ -171,27 +171,27 @@ func (m *Model) marshals(t testing.TB, doc, want, what string) bool {
 
 	value, err := m.check(doc)
 	if err != nil {
-		t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
+		t.Errorf("%s %s of %s: %v", m.entry.Symbol(), what, doc, err)
 
 		return false
 	}
 
 	got, err := value.EncodeJSON()
 	if err != nil {
-		t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
+		t.Errorf("%s %s of %s: %v", m.entry.Symbol(), what, doc, err)
 
 		return false
 	}
 
 	equal, err := jsonEqual(want, got)
 	if err != nil {
-		t.Errorf("%s %s of %s: %v", m.entry.symbol, what, doc, err)
+		t.Errorf("%s %s of %s: %v", m.entry.Symbol(), what, doc, err)
 
 		return false
 	}
 
 	if !equal {
-		t.Errorf("%s %s of %s:\nwant %s\ngot  %s", m.entry.symbol, what, doc, want, got)
+		t.Errorf("%s %s of %s:\nwant %s\ngot  %s", m.entry.Symbol(), what, doc, want, got)
 
 		return false
 	}
@@ -202,7 +202,7 @@ func (m *Model) marshals(t testing.TB, doc, want, what string) bool {
 // check decodes doc into a new value, then validates it.
 func (m *Model) check(doc string) (Entry, error) {
 	value := m.entry.New()
-	if err := json.Unmarshal([]byte(doc), value.rvalue.Addr().Interface()); err != nil {
+	if err := json.Unmarshal([]byte(doc), value.Value().Addr().Interface()); err != nil {
 		return value, &RejectError{Stage: StageDecode, Err: err}
 	}
 

@@ -39,7 +39,7 @@ func bootstrap(pkgs []*Package) ([]byte, error) {
 		alias := "p" + strconv.Itoa(i)
 		bp := bootstrapPackage{Alias: alias, Path: pkg.Path}
 
-		for _, s := range pkg.symbols {
+		for s := range pkg.Symbols() {
 			if !reexportable(s.Object) {
 				continue
 			}

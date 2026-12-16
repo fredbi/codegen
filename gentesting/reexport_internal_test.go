@@ -35,17 +35,6 @@ func TestFitsDefault(t *testing.T) {
 	}
 }
 
-func TestSymbolStrings(t *testing.T) {
-	kinds := []string{}
-	for k := SymbolNone; k <= SymbolValue+1; k++ {
-		kinds = append(kinds, k.String())
-	}
-	assert.Equal(t, []string{"none", "const", "var", "type", "func", "field", "method", "value", "SymbolKind(8)"}, kinds)
-
-	assert.Equal(t, "example.com/m.Model", Symbol{PkgPath: "example.com/m", Name: "Model"}.String())
-	assert.Equal(t, "[]int", Symbol{Name: "[]int"}.String())
-}
-
 func TestEnviron(t *testing.T) {
 	// Compare only what options add: the process environment may hold secrets, never print it.
 	base := len(os.Environ())
@@ -57,24 +46,4 @@ func TestEnviron(t *testing.T) {
 	assert.Equal(t, []string{"GOFLAGS=-mod=mod"}, added)
 
 	assert.Equal(t, []string{"./..."}, applyOptions([]Option{WithPatterns()}).patterns)
-}
-
-func TestSymbolsStopEarly(t *testing.T) {
-	p := &Package{symbols: []Symbol{{Name: "A"}, {Name: "B"}}}
-	var seen []string
-	for s := range p.Symbols() {
-		seen = append(seen, s.Name)
-		break
-	}
-	assert.Equal(t, []string{"A"}, seen)
-}
-
-func TestEntryWithoutType(t *testing.T) {
-	var e Entry
-	assert.False(t, e.HasMethod("X"))
-	_, ok := e.ElementType()
-	assert.False(t, ok)
-	_, ok = e.Field("X")
-	assert.False(t, ok)
-	assert.Nil(t, e.Interface())
 }
