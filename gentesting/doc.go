@@ -30,6 +30,12 @@
 //
 // The package also provides helpers to run go commands from tests: [GoModInit], [GoModTidy], [GoBuild].
 //
+// # Layout
+//
+// The implementation lives in internal packages, and this package re-exports it: [Driver], [Package], [Entry],
+// [Model], [Type], [Exports] and [Target] are type aliases. go doc and pkg.go.dev list their methods on the pages
+// of gentesting/internal/symbols, gentesting/internal/contracts and gentesting/internal/target.
+//
 // # Usage
 //
 //	d, err := gentesting.Build(t.Context(), "./gen", gentesting.WithPatterns("./models/..."))
