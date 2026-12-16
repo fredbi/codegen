@@ -55,11 +55,11 @@ func TestBuild(t *testing.T) {
 	t.Run("indexes symbols by kind, sorted by name", func(t *testing.T) {
 		assert.Equal(t, "generated", pkg.Name)
 		assert.Equal(t,
-			[]string{"ArrayOfModels", "BaseType", "Box", "ComposedModel", "Enum", "Index", "IntegerCollection", "Model", "ModelKind", "Tagged"},
+			[]string{"ArrayOfModels", "BaseType", "Box", "ComposedModel", "Day", "Enum", "Index", "IntegerCollection", "Model", "ModelKind", "Status", "Tagged"},
 			names(pkg, gentesting.SymbolType))
 		assert.Equal(t, []string{"Map", "MustPositive", "NewModel", "ParseModel", "Sum"}, names(pkg, gentesting.SymbolFunc))
-		assert.Equal(t, []string{"AConstant", "EnumOne", "EnumTwo", "Huge"}, names(pkg, gentesting.SymbolConst))
-		assert.Equal(t, []string{"EnumComplex", "EnumValues"}, names(pkg, gentesting.SymbolVar))
+		assert.Equal(t, []string{"AConstant", "EnumOne", "EnumTwo", "Huge", "PetStatusAvailable", "PetStatusCodeOk", "PetStatusSold", "StatusAvailable", "StatusSold"}, names(pkg, gentesting.SymbolConst))
+		assert.Equal(t, []string{"Anything", "DayOne", "DayTwo", "EnumComplex", "EnumValues"}, names(pkg, gentesting.SymbolVar))
 	})
 
 	t.Run("looks up by kind", func(t *testing.T) {

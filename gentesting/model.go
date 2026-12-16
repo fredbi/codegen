@@ -73,8 +73,11 @@ func WithValidator(v Validator) ModelOption {
 // Every assertion takes the test it reports to, so one Model serves several subtests.
 // It starts from a new zero value of the type, reports a failure with t.Errorf naming the type and the document,
 // and returns false; it returns true when the contract holds.
+//
+// Model embeds [Type], so the methods of the type can be checked too.
 type Model struct {
-	entry    Entry
+	*Type
+
 	validate Validator
 }
 
@@ -82,7 +85,7 @@ type Model struct {
 //
 // Every assertion fails when entry is not a type with a value, such as a function or an empty [Entry].
 func NewModel(entry Entry, opts ...ModelOption) *Model {
-	m := &Model{entry: entry}
+	m := &Model{Type: NewType(entry)}
 	for _, apply := range opts {
 		apply(m)
 	}
@@ -189,19 +192,6 @@ func (m *Model) marshals(t testing.TB, doc, want, what string) bool {
 
 	if !equal {
 		t.Errorf("%s %s of %s:\nwant %s\ngot  %s", m.entry.symbol, what, doc, want, got)
-
-		return false
-	}
-
-	return true
-}
-
-// isType fails t when the entry of the model is not a type with a value.
-func (m *Model) isType(t testing.TB) bool {
-	t.Helper()
-
-	if m.entry.symbol.Kind != SymbolType || !m.entry.IsValid() {
-		t.Errorf("gentesting: %s is not a type with a value", m.entry.symbol)
 
 		return false
 	}

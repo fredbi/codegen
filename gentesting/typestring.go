@@ -15,15 +15,29 @@ import (
 //
 // reflect does not keep aliases, so byte is written uint8, rune int32, and an empty interface any.
 func typeString(t reflect.Type) string {
+	return typeStringIn(t, "")
+}
+
+// typeStringIn writes t as [typeString] does, except that types of the package with import path local
+// are written with their bare name: "*Model", "map[string]Index".
+func typeStringIn(t reflect.Type, local string) string {
 	var b strings.Builder
-	writeType(&b, t)
+	writeType(&b, t, local)
 
 	return b.String()
 }
 
-func writeType(b *strings.Builder, t reflect.Type) {
+// matchesType reports whether want names the type t. want is written as [typeString] writes it, or as
+// [typeStringIn] writes it for the package local: types of that package bare, every other type with its full path.
+func matchesType(want string, t reflect.Type, local string) bool {
+	want = normalizeTypeName(want)
+
+	return want == typeString(t) || (local != "" && want == typeStringIn(t, local))
+}
+
+func writeType(b *strings.Builder, t reflect.Type, local string) {
 	if t.Name() != "" {
-		if t.PkgPath() != "" {
+		if t.PkgPath() != "" && t.PkgPath() != local {
 			b.WriteString(t.PkgPath())
 			b.WriteByte('.')
 		}
@@ -35,18 +49,18 @@ func writeType(b *strings.Builder, t reflect.Type) {
 	switch t.Kind() {
 	case reflect.Pointer:
 		b.WriteByte('*')
-		writeType(b, t.Elem())
+		writeType(b, t.Elem(), local)
 	case reflect.Slice:
 		b.WriteString("[]")
-		writeType(b, t.Elem())
+		writeType(b, t.Elem(), local)
 	case reflect.Array:
 		b.WriteString("[" + strconv.Itoa(t.Len()) + "]")
-		writeType(b, t.Elem())
+		writeType(b, t.Elem(), local)
 	case reflect.Map:
 		b.WriteString("map[")
-		writeType(b, t.Key())
+		writeType(b, t.Key(), local)
 		b.WriteByte(']')
-		writeType(b, t.Elem())
+		writeType(b, t.Elem(), local)
 	case reflect.Chan:
 		switch t.ChanDir() {
 		case reflect.RecvDir:
@@ -56,21 +70,21 @@ func writeType(b *strings.Builder, t reflect.Type) {
 		default: // reflect.BothDir
 			b.WriteString("chan ")
 		}
-		writeType(b, t.Elem())
+		writeType(b, t.Elem(), local)
 	case reflect.Func:
 		b.WriteString("func")
-		writeSignature(b, t)
+		writeSignature(b, t, local)
 	case reflect.Interface:
-		writeInterface(b, t)
+		writeInterface(b, t, local)
 	case reflect.Struct:
-		writeStruct(b, t)
+		writeStruct(b, t, local)
 	default:
 		b.WriteString(t.String())
 	}
 }
 
 // writeSignature writes the parameters and results of the func type t.
-func writeSignature(b *strings.Builder, t reflect.Type) {
+func writeSignature(b *strings.Builder, t reflect.Type, local string) {
 	b.WriteByte('(')
 	for i := range t.NumIn() {
 		if i > 0 {
@@ -79,11 +93,11 @@ func writeSignature(b *strings.Builder, t reflect.Type) {
 
 		if t.IsVariadic() && i == t.NumIn()-1 {
 			b.WriteString("...")
-			writeType(b, t.In(i).Elem())
+			writeType(b, t.In(i).Elem(), local)
 
 			continue
 		}
-		writeType(b, t.In(i))
+		writeType(b, t.In(i), local)
 	}
 	b.WriteByte(')')
 
@@ -91,20 +105,20 @@ func writeSignature(b *strings.Builder, t reflect.Type) {
 	case 0:
 	case 1:
 		b.WriteByte(' ')
-		writeType(b, t.Out(0))
+		writeType(b, t.Out(0), local)
 	default:
 		b.WriteString(" (")
 		for i := range t.NumOut() {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			writeType(b, t.Out(i))
+			writeType(b, t.Out(i), local)
 		}
 		b.WriteByte(')')
 	}
 }
 
-func writeInterface(b *strings.Builder, t reflect.Type) {
+func writeInterface(b *strings.Builder, t reflect.Type, local string) {
 	if t.NumMethod() == 0 {
 		b.WriteString("any")
 
@@ -118,12 +132,12 @@ func writeInterface(b *strings.Builder, t reflect.Type) {
 		}
 		m := t.Method(i)
 		b.WriteString(m.Name)
-		writeSignature(b, m.Type)
+		writeSignature(b, m.Type, local)
 	}
 	b.WriteByte('}')
 }
 
-func writeStruct(b *strings.Builder, t reflect.Type) {
+func writeStruct(b *strings.Builder, t reflect.Type, local string) {
 	b.WriteString("struct{")
 	for i := range t.NumField() {
 		if i > 0 {
@@ -135,7 +149,7 @@ func writeStruct(b *strings.Builder, t reflect.Type) {
 			b.WriteString(f.Name)
 			b.WriteByte(' ')
 		}
-		writeType(b, f.Type)
+		writeType(b, f.Type, local)
 
 		if f.Tag != "" {
 			b.WriteByte(' ')
