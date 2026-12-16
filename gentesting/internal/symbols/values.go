@@ -168,6 +168,80 @@ func (e Entry) Set(v any) error {
 	return nil
 }
 
+// Elem returns the value a pointer entry points to, as an addressable entry: writing to one changes the other.
+// It returns the entry itself when it is not a pointer, and false when the pointer is nil or the entry has no value.
+func (e Entry) Elem() (Entry, bool) {
+	if !e.rvalue.IsValid() {
+		return Entry{}, false
+	}
+
+	if e.rvalue.Kind() != reflect.Pointer {
+		return e, true
+	}
+
+	if e.rvalue.IsNil() {
+		return Entry{}, false
+	}
+
+	elem := e.rvalue.Elem()
+
+	return Entry{symbol: e.symbol, rtype: elem.Type(), rvalue: elem}, true
+}
+
+// SetField assigns v to the exported field name of a struct entry, or of the struct a pointer entry points to.
+//
+// v is converted to the type of the field as for [typeutil.AssignWant]: 5 sets an int64 field, true sets a *bool.
+// It returns an error matching [errs.ErrGenTesting] when there is no such field, when the struct cannot be set,
+// when a nil embedded pointer is on the way, or when v does not fit the field.
+func (e Entry) SetField(name string, v any) error {
+	field, err := e.settableField(name)
+	if err != nil {
+		return err
+	}
+
+	value, err := typeutil.AssignWant(v, field.Type(), e.symbol.PkgPath)
+	if err != nil {
+		return fmt.Errorf("%w: setting %s.%s: %w", errs.ErrGenTesting, e.symbol, name, err)
+	}
+	field.Set(value)
+
+	return nil
+}
+
+// SetFieldJSON decodes the JSON document doc into the exported field name of a struct entry, or of the struct
+// a pointer entry points to. A nil pointer field gets a new value. The generated UnmarshalJSON method runs.
+func (e Entry) SetFieldJSON(name, doc string) error {
+	field, err := e.settableField(name)
+	if err != nil {
+		return err
+	}
+
+	if err := json.Unmarshal([]byte(doc), field.Addr().Interface()); err != nil {
+		return fmt.Errorf("%w: decoding %s.%s: %w", errs.ErrGenTesting, e.symbol, name, err)
+	}
+
+	return nil
+}
+
+func (e Entry) settableField(name string) (reflect.Value, error) {
+	target, ok := e.Elem()
+	if !ok {
+		return reflect.Value{}, fmt.Errorf("%w: %s has no value", errs.ErrGenTesting, e.symbol)
+	}
+
+	sf, ok := target.structField(name)
+	if !ok {
+		return reflect.Value{}, fmt.Errorf("%w: %s has no field %s", errs.ErrGenTesting, e.symbol, name)
+	}
+
+	field, err := target.rvalue.FieldByIndexErr(sf.Index)
+	if err != nil || !field.CanSet() {
+		return reflect.Value{}, fmt.Errorf("%w: %s.%s cannot be set", errs.ErrGenTesting, e.symbol, name)
+	}
+
+	return field, nil
+}
+
 // DecodeJSON decodes data into the value of the entry, with [encoding/json.Unmarshal].
 //
 // The generated UnmarshalJSON method runs, if the type has one.

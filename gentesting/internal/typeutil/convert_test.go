@@ -100,3 +100,26 @@ func TestTypeStringIn(t *testing.T) {
 	assert.True(t, MatchesType(TypeString(typ), typ, local), "full paths match too")
 	assert.False(t, MatchesType("func(*testStatus, time.Time) map[string]testDate", typ, ""), "no local package")
 }
+
+func TestAssignWant(t *testing.T) {
+	v, err := AssignWant(true, reflect.TypeFor[*bool](), "")
+	require.NoError(t, err)
+	require.False(t, v.IsNil())
+	assert.True(t, v.Elem().Bool())
+
+	v, err = AssignWant(5, reflect.TypeFor[**int64](), "")
+	require.NoError(t, err)
+	assert.Equal(t, int64(5), v.Elem().Elem().Int(), "pointer to pointer")
+
+	s := "x"
+	v, err = AssignWant(&s, reflect.TypeFor[*string](), "")
+	require.NoError(t, err)
+	assert.Same(t, &s, v.Interface(), "a value of the pointer type is kept")
+
+	v, err = AssignWant(nil, reflect.TypeFor[*string](), "")
+	require.NoError(t, err)
+	assert.True(t, v.IsNil())
+
+	_, err = AssignWant(-1, reflect.TypeFor[*uint](), "")
+	require.EqualError(t, err, "cannot use int -1 as uint")
+}
