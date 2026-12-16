@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"reflect"
 	"runtime/debug"
+
+	"github.com/go-openapi/codegen/gentesting/internal/typeutil"
 )
 
 // New returns an entry holding a new zero value of the entry's type, or an empty entry when it has no type.
@@ -33,7 +35,7 @@ func (e Entry) TypeString() string {
 		return ""
 	}
 
-	return typeString(e.rtype)
+	return typeutil.TypeString(e.rtype)
 }
 
 // IsOfType reports whether the type of the entry is the type named by name.
@@ -42,7 +44,7 @@ func (e Entry) TypeString() string {
 // "string", "[]int64", "*github.com/go-openapi/strfmt.DateTime", "func(context.Context) error".
 // byte, rune, interface{} and any are accepted.
 func (e Entry) IsOfType(name string) bool {
-	return e.rtype != nil && typeString(e.rtype) == normalizeTypeName(name)
+	return e.rtype != nil && typeutil.TypeString(e.rtype) == typeutil.NormalizeTypeName(name)
 }
 
 // Fields returns the names of the exported fields of a struct entry, promoted fields included, in declaration order.
@@ -276,7 +278,7 @@ func argValue(arg any, param reflect.Type) (reflect.Value, error) {
 	}
 
 	if !v.Type().AssignableTo(param) {
-		return reflect.Value{}, fmt.Errorf("%s is not assignable to %s", typeString(v.Type()), typeString(param))
+		return reflect.Value{}, fmt.Errorf("%s is not assignable to %s", typeutil.TypeString(v.Type()), typeutil.TypeString(param))
 	}
 
 	return v, nil
@@ -287,7 +289,7 @@ func valueEntry(v reflect.Value) Entry {
 	t := v.Type()
 	name := t.Name()
 	if name == "" {
-		name = typeString(t)
+		name = typeutil.TypeString(t)
 	}
 
 	return Entry{

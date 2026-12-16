@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package typeutil
 
 import (
 	"io"
@@ -31,20 +31,20 @@ func TestTypeString(t *testing.T) {
 			io.Reader
 
 			Y string `json:"y"`
-		}{}, `struct{github.com/go-openapi/codegen/gentesting.embedded; io.Reader; Y string "json:\"y\""}`},
+		}{}, `struct{github.com/go-openapi/codegen/gentesting/internal/typeutil.embedded; io.Reader; Y string "json:\"y\""}`},
 		{(*interface {
 			io.Reader
 			io.Closer
 		})(nil), "*interface{Close() error; Read([]uint8) (int, error)}"},
 		{(*any)(nil), "*any"},
 	} {
-		assert.Equal(t, tc.want, typeString(reflect.TypeOf(tc.value)))
+		assert.Equal(t, tc.want, TypeString(reflect.TypeOf(tc.value)))
 	}
 }
 
 func TestNormalizeTypeName(t *testing.T) {
-	assert.Equal(t, "func([]uint8, int32) any", normalizeTypeName("func([]byte, rune) interface{}"))
-	assert.Equal(t, "map[string]any", normalizeTypeName("map[string]interface {}"))
-	assert.Equal(t, "interface{Close() error}", normalizeTypeName("interface{ Close() error }"))
-	assert.Equal(t, "example.com/bytes.T", normalizeTypeName("example.com/bytes.T"), "word boundaries")
+	assert.Equal(t, "func([]uint8, int32) any", NormalizeTypeName("func([]byte, rune) interface{}"))
+	assert.Equal(t, "map[string]any", NormalizeTypeName("map[string]interface {}"))
+	assert.Equal(t, "interface{Close() error}", NormalizeTypeName("interface{ Close() error }"))
+	assert.Equal(t, "example.com/bytes.T", NormalizeTypeName("example.com/bytes.T"), "word boundaries")
 }

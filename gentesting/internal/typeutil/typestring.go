@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package typeutil
 
 import (
 	"reflect"
@@ -10,29 +10,29 @@ import (
 	"strings"
 )
 
-// typeString writes t as go/types writes a type, with full package paths: "*example.com/m.Model",
+// TypeString writes t as go/types writes a type, with full package paths: "*example.com/m.Model",
 // "map[string][]int64", "func(string, ...int) (bool, error)".
 //
 // reflect does not keep aliases, so byte is written uint8, rune int32, and an empty interface any.
-func typeString(t reflect.Type) string {
-	return typeStringIn(t, "")
+func TypeString(t reflect.Type) string {
+	return TypeStringIn(t, "")
 }
 
-// typeStringIn writes t as [typeString] does, except that types of the package with import path local
+// TypeStringIn writes t as [TypeString] does, except that types of the package with import path local
 // are written with their bare name: "*Model", "map[string]Index".
-func typeStringIn(t reflect.Type, local string) string {
+func TypeStringIn(t reflect.Type, local string) string {
 	var b strings.Builder
 	writeType(&b, t, local)
 
 	return b.String()
 }
 
-// matchesType reports whether want names the type t. want is written as [typeString] writes it, or as
-// [typeStringIn] writes it for the package local: types of that package bare, every other type with its full path.
-func matchesType(want string, t reflect.Type, local string) bool {
-	want = normalizeTypeName(want)
+// MatchesType reports whether want names the type t. want is written as [TypeString] writes it, or as
+// [TypeStringIn] writes it for the package local: types of that package bare, every other type with its full path.
+func MatchesType(want string, t reflect.Type, local string) bool {
+	want = NormalizeTypeName(want)
 
-	return want == typeString(t) || (local != "" && want == typeStringIn(t, local))
+	return want == TypeString(t) || (local != "" && want == TypeStringIn(t, local))
 }
 
 func writeType(b *strings.Builder, t reflect.Type, local string) {
@@ -166,8 +166,8 @@ var (
 	spaceInBrace = regexp.MustCompile(`\{ +| +\}`)
 )
 
-// normalizeTypeName rewrites a type name written by hand, or by go/types, to the form of typeString.
-func normalizeTypeName(name string) string {
+// NormalizeTypeName rewrites a type name written by hand, or by go/types, to the form of [TypeString].
+func NormalizeTypeName(name string) string {
 	name = aliasByte.ReplaceAllString(name, "uint8")
 	name = aliasRune.ReplaceAllString(name, "int32")
 	name = emptyIface.ReplaceAllString(name, "any")
