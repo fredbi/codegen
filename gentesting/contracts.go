@@ -3,7 +3,13 @@
 
 package gentesting
 
-import "github.com/go-openapi/codegen/gentesting/internal/contracts"
+import (
+	"net/http"
+	"reflect"
+	"testing"
+
+	"github.com/go-openapi/codegen/gentesting/internal/contracts"
+)
 
 type (
 	// Model checks the contract of a generated model type: it decodes JSON, validates, and encodes JSON.
@@ -82,3 +88,54 @@ func ByValue() MethodOption { return contracts.ByValue() }
 
 // NewExports returns the checks of the exported symbols of pkg.
 func NewExports(pkg *Package) *Exports { return contracts.NewExports(pkg) }
+
+type (
+	// Request is an HTTP request as plain data: what a test sends to a server, or expects a client to send.
+	// An empty field is not checked. See [contracts.Request] for the matching rules.
+	Request = contracts.Request
+
+	// Response is an HTTP response as plain data: what a test expects from a server, or replies to a client.
+	// Status 0 and an empty Body are not checked.
+	Response = contracts.Response
+
+	// Recorded is an HTTP request or response as it went on the wire.
+	Recorded = contracts.Recorded
+
+	// Recorder is an HTTP server that records the requests it receives and replies with a canned [Response].
+	// See [contracts.Recorder] for its methods.
+	Recorder = contracts.Recorder
+
+	// Stub is a function of a generated func type that records its calls, such as the handler of a server
+	// operation. See [contracts.Stub] for its methods.
+	Stub = contracts.Stub
+
+	// Server checks the contract of a generated server: the response to a request, the params an operation
+	// handler gets, and the requests it refuses. See [contracts.Server] for its methods.
+	Server = contracts.Server
+
+	// Call is one call of a [Stub]: its name and its arguments.
+	Call = contracts.Call
+
+	// Exchange is a request served by a [Server]: the response, and the stub calls the request made.
+	Exchange = contracts.Exchange
+
+	// RefusedError is the error [Server.Refuses] passes to its matchers: the status and body of the response.
+	RefusedError = contracts.RefusedError
+)
+
+// NewRecorder starts a [Recorder] that replies with an empty 200 response. The test closes it when it ends.
+func NewRecorder(t testing.TB) *Recorder { return contracts.NewRecorder(t) }
+
+// NewStub returns a [Stub] named name of the func type funcType. reply returns the results of each call,
+// one per result of funcType, from the arguments.
+func NewStub(name string, funcType reflect.Type, reply func(args []Entry) []reflect.Value) *Stub {
+	return contracts.NewStub(name, funcType, reply)
+}
+
+// NewServer returns the contract of the handler h, whose operations call stubs.
+func NewServer(h http.Handler, stubs ...*Stub) *Server { return contracts.NewServer(h, stubs...) }
+
+// FieldDiffs compares the fields of the struct entry, or of the struct it points to, with want,
+// and returns the differences. Each value is converted to the type of its field, and compared with the value
+// a pointer field points to.
+func FieldDiffs(entry Entry, want map[string]any) []string { return contracts.FieldDiffs(entry, want) }
