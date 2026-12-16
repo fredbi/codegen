@@ -59,6 +59,26 @@ func ConvertWant(want any, typ reflect.Type, local string) (reflect.Value, error
 	}
 }
 
+// AssignWant converts want to a value to assign to a variable of type typ.
+//
+// It follows [ConvertWant], and also makes a *T from a value that converts to T: an optional field is a pointer,
+// and AssignWant(true, *bool) returns a pointer to true. nil gives the zero value of a type that can be nil.
+func AssignWant(want any, typ reflect.Type, local string) (reflect.Value, error) {
+	if want == nil || typ.Kind() != reflect.Pointer || reflect.TypeOf(want).AssignableTo(typ) {
+		return ConvertWant(want, typ, local)
+	}
+
+	elem, err := AssignWant(want, typ.Elem(), local)
+	if err != nil {
+		return reflect.Value{}, err
+	}
+
+	ptr := reflect.New(typ.Elem())
+	ptr.Elem().Set(elem)
+
+	return ptr, nil
+}
+
 // fitsNumber reports whether the number v converts to the numeric type typ without loss.
 func fitsNumber(v reflect.Value, typ reflect.Type) bool {
 	switch {

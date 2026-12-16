@@ -305,3 +305,51 @@ func TestAs(t *testing.T) {
 	_, ok = gentesting.As[any](gentesting.Entry{})
 	assert.False(t, ok)
 }
+
+func TestSetField(t *testing.T) {
+	pkg := generatedPackage(t)
+
+	results, err := lookup(t, pkg, "NewModel").Call()
+	require.NoError(t, err)
+	ptr := results[0] // *Model
+
+	model, ok := ptr.Elem()
+	require.True(t, ok)
+
+	t.Run("converts the value to the field", func(t *testing.T) {
+		require.NoError(t, ptr.SetField("B", "bee"), "set through the pointer, read through Elem")
+		require.NoError(t, ptr.SetField("C", "sea"), "a *string field from a string")
+		require.NoError(t, ptr.SetField("A", []int64{1, 2}), "a named slice type from its underlying type")
+
+		b, _ := model.Field("B")
+		assert.Equal(t, "bee", b.Interface())
+		c, _ := model.Field("C")
+		assert.Equal(t, "sea", *(c.Interface().(*string)))
+	})
+
+	t.Run("decodes JSON into a field", func(t *testing.T) {
+		require.NoError(t, model.SetFieldJSON("D", `{"X":3,"Y":{"Z":"z"}}`))
+		d, _ := model.Field("D")
+		got, err := d.EncodeJSON()
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"X":3,"Y":{"Z":"z"},"XY":""}`, string(got))
+	})
+
+	t.Run("errors", func(t *testing.T) {
+		require.ErrorIs(t, model.SetField("Nope", 1), gentesting.ErrGenTesting)
+		require.ErrorContains(t, model.SetField("Nope", 1), "has no field Nope")
+		require.ErrorContains(t, model.SetField("isDefined", true), "has no field isDefined")
+		require.ErrorContains(t, model.SetField("B", 1), "cannot use int 1 as string")
+		require.ErrorContains(t, model.SetFieldJSON("D", `[`), "decoding")
+
+		var nilPtr gentesting.Entry
+		_, ok := nilPtr.Elem()
+		assert.False(t, ok)
+		require.ErrorContains(t, nilPtr.SetField("B", "x"), "has no value")
+
+		constant := lookup(t, pkg, "AConstant")
+		same, ok := constant.Elem()
+		require.True(t, ok, "a value that is not a pointer is its own Elem")
+		assert.Equal(t, constant.Interface(), same.Interface())
+	})
+}
