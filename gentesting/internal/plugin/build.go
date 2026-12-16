@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package plugin
 
 import (
 	"context"
@@ -16,15 +16,13 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
 	"github.com/go-openapi/codegen/gentesting/internal/modules"
 	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 )
 
 const (
-	// maxOutput caps the go build output kept in an error, in bytes.
-	maxOutput = 4096
-
 	// pluginDirPrefix starts the name of the plugin's main package directory.
 	// The directory exists only in the build overlay, never on disk.
 	pluginDirPrefix = "gentesting_plugin_"
@@ -33,28 +31,9 @@ const (
 	filePerm = 0o600
 )
 
-// Build compiles the packages below dir into one Go plugin, loads it, and returns a [Driver] over their exported symbols.
-//
-// dir must lie inside a Go module, and the packages must build with the module's go.mod as it stands.
-// [WithPatterns] selects the packages (default "./...").
-//
-// Build type-checks the packages first and returns their type errors, joined.
-// It then builds the plugin with the flags the test binary was built with (-race, -tags, -gcflags and a few others),
-// because a plugin built otherwise does not load. A failed build returns an error holding the go build output,
-// capped at 4096 bytes.
-//
-// Build writes nothing into dir: the plugin's main package lives in a temporary directory,
-// and the build sees it inside the module through go build -overlay.
-// The temporary directory is removed before Build returns.
-//
-// A plugin that does not load because one of its packages has another version than in the test binary
-// gets an error naming the module and both versions. Use [PinHostVersions] to prevent it.
-//
-// A loaded plugin stays loaded until the process exits. See the package documentation for what that implies.
-//
-// Build returns [ErrNotSupported] on platforms without Go plugins, and when the test binary was built without cgo.
-// Every error matches [ErrGenTesting].
-func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
+// Build compiles the packages below dir into one Go plugin, loads it, and returns a driver over their exported symbols.
+// gentesting.Build documents the behaviour.
+func Build(ctx context.Context, dir string, opts ...options.Option) (*symbols.Driver, error) {
 	if err := pluginSupported(); err != nil {
 		return nil, err
 	}
@@ -62,7 +41,7 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 	o := options.Apply(opts)
 	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return nil, fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	pkgs, err := loadPackages(ctx, abs, o)
@@ -77,7 +56,7 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 
 	work, err := os.MkdirTemp("", "gentesting-*")
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return nil, fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 
@@ -101,7 +80,7 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 		pkg.SetValues(values)
 		for s := range pkg.Symbols() {
 			if _, ok := values[s.Name]; reexportable(s.Object) && !ok {
-				return nil, fmt.Errorf("%w: the plugin does not export %s", ErrGenTesting, s)
+				return nil, fmt.Errorf("%w: the plugin does not export %s", errs.ErrGenTesting, s)
 			}
 		}
 	}
@@ -113,7 +92,7 @@ func Build(ctx context.Context, dir string, opts ...Option) (*Driver, error) {
 func buildPlugin(ctx context.Context, dir, work string, src []byte, o options.Options) (string, error) {
 	mainFile := filepath.Join(work, "main.go")
 	if err := os.WriteFile(mainFile, src, filePerm); err != nil {
-		return "", fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return "", fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	// The random name makes the plugin path unique: two plugins with the same path do not both load.
@@ -122,12 +101,12 @@ func buildPlugin(ctx context.Context, dir, work string, src []byte, o options.Op
 		"Replace": {filepath.Join(dir, pkgDir, "main.go"): mainFile},
 	})
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return "", fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	overlayFile := filepath.Join(work, "overlay.json")
 	if err := os.WriteFile(overlayFile, overlay, filePerm); err != nil {
-		return "", fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return "", fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	object := filepath.Join(work, "plugin.so")
@@ -143,7 +122,7 @@ func buildPlugin(ctx context.Context, dir, work string, src []byte, o options.Op
 	cmd.Env = o.Environ()
 
 	if output, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("%w: go %s in %s: %w\n%s", ErrGenTesting, strings.Join(args, " "), dir, err, truncate(output))
+		return "", fmt.Errorf("%w: go %s in %s: %w\n%s", errs.ErrGenTesting, strings.Join(args, " "), dir, err, errs.Truncate(output))
 	}
 
 	return object, nil
@@ -153,17 +132,17 @@ func buildPlugin(ctx context.Context, dir, work string, src []byte, o options.Op
 func openPlugin(path string) (map[string]map[string]any, error) {
 	p, err := plugin.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return nil, fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	sym, err := p.Lookup("Symbols")
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGenTesting, err)
+		return nil, fmt.Errorf("%w: %w", errs.ErrGenTesting, err)
 	}
 
 	table, ok := sym.(*map[string]map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("%w: the plugin's Symbols is a %T", ErrGenTesting, sym)
+		return nil, fmt.Errorf("%w: the plugin's Symbols is a %T", errs.ErrGenTesting, sym)
 	}
 
 	return *table, nil
@@ -191,30 +170,21 @@ func hostBuildFlags() []string {
 	return flags
 }
 
-// pluginSupported returns [ErrNotSupported] when the running binary cannot open a Go plugin.
+// pluginSupported returns [errs.ErrNotSupported] when the running binary cannot open a Go plugin.
 func pluginSupported() error {
 	switch runtime.GOOS {
 	case "linux", "darwin", "freebsd":
 	default:
-		return fmt.Errorf("%w: %w on %s", ErrGenTesting, ErrNotSupported, runtime.GOOS)
+		return fmt.Errorf("%w: %w on %s", errs.ErrGenTesting, errs.ErrNotSupported, runtime.GOOS)
 	}
 
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, setting := range info.Settings {
 			if setting.Key == "CGO_ENABLED" && setting.Value != "1" {
-				return fmt.Errorf("%w: %w by a binary built with CGO_ENABLED=%s", ErrGenTesting, ErrNotSupported, setting.Value)
+				return fmt.Errorf("%w: %w by a binary built with CGO_ENABLED=%s", errs.ErrGenTesting, errs.ErrNotSupported, setting.Value)
 			}
 		}
 	}
 
 	return nil
-}
-
-// truncate caps the output of a go command at maxOutput bytes.
-func truncate(output []byte) []byte {
-	if len(output) <= maxOutput {
-		return output
-	}
-
-	return append(output[:maxOutput:maxOutput], "..."...)
 }

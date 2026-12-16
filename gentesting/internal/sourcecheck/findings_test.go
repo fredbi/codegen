@@ -36,13 +36,3 @@ func TestFormatFindingsCap(t *testing.T) {
 	assert.Contains(t, out, "\n... and 5 more lines")
 	assert.NotContains(t, out, "f.go:21:1")
 }
-
-func TestTruncate(t *testing.T) {
-	short := []byte("short")
-	assert.Equal(t, short, truncate(short))
-
-	long := []byte(strings.Repeat("x", maxOutput+10))
-	got := truncate(long)
-	assert.Len(t, got, maxOutput+3)
-	assert.Equal(t, strings.Repeat("x", maxOutput+10), string(long), "the input is left as it was")
-}

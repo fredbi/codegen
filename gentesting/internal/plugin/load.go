@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package plugin
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
 	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 	"golang.org/x/tools/go/packages"
@@ -21,7 +22,7 @@ const loadMode = packages.NeedName | packages.NeedFiles | packages.NeedTypes | p
 // and indexes their exported symbols. Packages named main are skipped.
 //
 // It returns the type errors of every package, joined, when any package fails to type-check.
-func loadPackages(ctx context.Context, dir string, o options.Options) ([]*Package, error) {
+func loadPackages(ctx context.Context, dir string, o options.Options) ([]*symbols.Package, error) {
 	cfg := &packages.Config{
 		Context: ctx,
 		Mode:    loadMode,
@@ -31,14 +32,14 @@ func loadPackages(ctx context.Context, dir string, o options.Options) ([]*Packag
 
 	loaded, err := packages.Load(cfg, o.Patterns...)
 	if err != nil {
-		return nil, fmt.Errorf("%w: loading %s in %s: %w", ErrGenTesting, strings.Join(o.Patterns, " "), dir, err)
+		return nil, fmt.Errorf("%w: loading %s in %s: %w", errs.ErrGenTesting, strings.Join(o.Patterns, " "), dir, err)
 	}
 
-	var errs []error
-	pkgs := make([]*Package, 0, len(loaded))
+	var loadErrs []error
+	pkgs := make([]*symbols.Package, 0, len(loaded))
 	for _, pkg := range loaded {
 		for _, e := range pkg.Errors {
-			errs = append(errs, e)
+			loadErrs = append(loadErrs, e)
 		}
 
 		if pkg.Name == "main" || pkg.Types == nil {
@@ -48,19 +49,19 @@ func loadPackages(ctx context.Context, dir string, o options.Options) ([]*Packag
 		pkgs = append(pkgs, newPackage(pkg))
 	}
 
-	if len(errs) > 0 {
-		return nil, fmt.Errorf("%w: loading %s in %s: %w", ErrGenTesting, strings.Join(o.Patterns, " "), dir, errors.Join(errs...))
+	if len(loadErrs) > 0 {
+		return nil, fmt.Errorf("%w: loading %s in %s: %w", errs.ErrGenTesting, strings.Join(o.Patterns, " "), dir, errors.Join(loadErrs...))
 	}
 
 	if len(pkgs) == 0 {
-		return nil, fmt.Errorf("%w: no package to load for %s in %s", ErrGenTesting, strings.Join(o.Patterns, " "), dir)
+		return nil, fmt.Errorf("%w: no package to load for %s in %s", errs.ErrGenTesting, strings.Join(o.Patterns, " "), dir)
 	}
 
-	slices.SortFunc(pkgs, func(a, b *Package) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(pkgs, func(a, b *symbols.Package) int { return strings.Compare(a.Path, b.Path) })
 
 	return pkgs, nil
 }
 
-func newPackage(pkg *packages.Package) *Package {
+func newPackage(pkg *packages.Package) *symbols.Package {
 	return symbols.NewPackage(pkg.Types, pkg.Dir)
 }

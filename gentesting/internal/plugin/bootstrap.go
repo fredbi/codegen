@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package plugin
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"text/template"
 
 	"github.com/go-openapi/codegen/formatting"
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 )
 
 // bootstrapPackage is one imported package in the plugin's main.go.
@@ -33,7 +35,7 @@ type bootstrapEntry struct {
 //   - a constant or a function maps to its value.
 //
 // Symbols that are not reexportable stay out of the table.
-func bootstrap(pkgs []*Package) ([]byte, error) {
+func bootstrap(pkgs []*symbols.Package) ([]byte, error) {
 	data := make([]bootstrapPackage, 0, len(pkgs))
 	for i, pkg := range pkgs {
 		alias := "p" + strconv.Itoa(i)
@@ -47,9 +49,9 @@ func bootstrap(pkgs []*Package) ([]byte, error) {
 			ref := alias + "." + s.Name
 			expr := ref
 			switch s.Kind {
-			case SymbolType:
+			case symbols.SymbolType:
 				expr = "reflect.TypeFor[" + ref + "]()"
-			case SymbolVar:
+			case symbols.SymbolVar:
 				expr = "&" + ref
 			default: // a constant or a function is its own value
 			}
@@ -62,12 +64,12 @@ func bootstrap(pkgs []*Package) ([]byte, error) {
 
 	var rendered bytes.Buffer
 	if err := bootstrapTemplate.Execute(&rendered, data); err != nil {
-		return nil, fmt.Errorf("%w: rendering the plugin bootstrap: %w", ErrGenTesting, err)
+		return nil, fmt.Errorf("%w: rendering the plugin bootstrap: %w", errs.ErrGenTesting, err)
 	}
 
 	var formatted bytes.Buffer
 	if _, err := formatting.Format(&formatted, &rendered); err != nil {
-		return nil, fmt.Errorf("%w: formatting the plugin bootstrap: %w\n%s", ErrGenTesting, err, rendered.String())
+		return nil, fmt.Errorf("%w: formatting the plugin bootstrap: %w\n%s", errs.ErrGenTesting, err, rendered.String())
 	}
 
 	return formatted.Bytes(), nil

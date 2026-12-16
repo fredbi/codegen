@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/go-openapi/codegen/gentesting/internal/errs"
 	"github.com/go-openapi/codegen/gentesting/internal/modules"
 	"github.com/go-openapi/codegen/gentesting/internal/options"
 	"github.com/go-openapi/codegen/gentesting/internal/sourcecheck"
@@ -210,6 +211,6 @@ func (tg *Target) goCommand(t testing.TB, o options.Options, args ...string) {
 	cmd.Env = o.Environ()
 
 	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("gentesting: go %s: %v\n%s", strings.Join(args, " "), err, truncate(output))
+		t.Fatalf("gentesting: go %s: %v\n%s", strings.Join(args, " "), err, errs.Truncate(output))
 	}
 }
