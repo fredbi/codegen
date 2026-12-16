@@ -44,7 +44,18 @@ func (f *failures) text() string {
 	return strings.Join(f.msgs, "\n")
 }
 
-func TestRequestMatch(t *testing.T) {
+// assertFails runs check against a recorder of failures, and checks that it fails with messages containing want.
+func assertFails(t *testing.T, check func(testing.TB) bool, want ...string) {
+	t.Helper()
+
+	f := &failures{T: t}
+	assert.False(t, check(f))
+	for _, w := range want {
+		assert.Contains(t, f.text(), w)
+	}
+}
+
+func TestRequestAssert(t *testing.T) {
 	got := Recorded{
 		Method:   http.MethodGet,
 		Path:     "/api/pets/5",
@@ -53,50 +64,50 @@ func TestRequestMatch(t *testing.T) {
 		Body:     []byte(`{"name":"rex","id":5}`),
 	}
 
-	assert.Empty(t, Request{}.Match(got), "an empty request matches anything")
-	assert.Empty(t, Request{
+	assert.True(t, Request{}.Assert(t, got), "an empty request matches anything")
+	assert.True(t, Request{
 		Method: http.MethodGet,
 		Path:   "/api/pets/5",
 		Query:  url.Values{"tag": {"a", "b"}, "verbose": {"true"}},
 		Header: map[string]string{"x-request-id": "abc"},
 		Body:   `{"id":5,"name":"rex"}`,
-	}.Match(got), "keys in any order, header names in any case, body as JSON")
-	assert.Empty(t, Request{RawQuery: "verbose=true&tag=a&tag=b"}.Match(got))
+	}.Assert(t, got), "keys in any order, header names in any case, body as JSON")
+	assert.True(t, Request{RawQuery: "verbose=true&tag=a&tag=b"}.Assert(t, got))
 
-	assert.Equal(t, []string{
-		"method GET, want POST",
-		`path "/api/pets/5", want "/api/pets/6"`,
-		`query {tag=["a" "b"] verbose=["true"]}, want {tag=["b" "a"] verbose=["true"]}`,
-		`no header Accept, want "application/json"`,
-		`header X-Request-Id "abc", want "xyz"`,
-		`body {"name":"rex","id":5}, want {"id":6}`,
-	}, Request{
-		Method: http.MethodPost,
-		Path:   "/api/pets/6",
-		Query:  url.Values{"tag": {"b", "a"}, "verbose": {"true"}},
-		Header: map[string]string{"X-Request-Id": "xyz", "Accept": "application/json"},
-		Body:   `{"id":6}`,
-	}.Match(got))
+	assertFails(t, func(t testing.TB) bool {
+		return Request{
+			Method: http.MethodPost,
+			Path:   "/api/pets/6",
+			Query:  url.Values{"tag": {"b", "a"}, "verbose": {"true"}},
+			Header: map[string]string{"X-Request-Id": "xyz", "Accept": "application/json"},
+			Body:   `{"id":6}`,
+		}.Assert(t, got)
+	},
+		"method of GET /api/pets/5?verbose=true&tag=a&tag=b (application/json)",
+		"path of GET", "query of GET", "header Accept of GET", "header X-Request-Id of GET", "body of GET",
+		`"POST"`, `"/api/pets/6"`, `"xyz"`,
+	)
 
-	assert.Equal(t, []string{`query "verbose=true&tag=a&tag=b", want "tag=a&tag=b&verbose=true"`},
-		Request{RawQuery: "tag=a&tag=b&verbose=true"}.Match(got), "a raw query keeps the order")
-	assert.Equal(t, []string{`query {tag=["a" "b"] verbose=["true"]}, want {}`},
-		Request{Query: url.Values{}}.Match(got), "an empty query requires no query")
+	assertFails(t, func(t testing.TB) bool { return Request{RawQuery: "tag=a&tag=b&verbose=true"}.Assert(t, got) },
+		`"tag=a&tag=b&verbose=true"`) // a raw query keeps the order
+	assertFails(t, func(t testing.TB) bool { return Request{Query: url.Values{}}.Assert(t, got) },
+		"query of GET")
+	assertFails(t, func(t testing.TB) bool { return Request{Query: url.Values{}}.Assert(t, Recorded{RawQuery: "%"}) },
+		"invalid URL escape")
 
 	text := Recorded{Header: http.Header{"Content-Type": {"text/plain"}}, Body: []byte("hi")}
-	assert.Empty(t, Request{Body: "hi"}.Match(text))
-	assert.Equal(t, []string{`body "hi", want "ho"`}, Request{Body: "ho"}.Match(text), "bytes when not JSON")
+	assert.True(t, Request{Body: "hi"}.Assert(t, text))
+	assertFails(t, func(t testing.TB) bool { return Request{Body: "ho"}.Assert(t, text) }, `"ho"`, `"hi"`)
 }
 
-func TestResponseMatch(t *testing.T) {
+func TestResponseAssert(t *testing.T) {
 	got := Recorded{Status: 404, Header: http.Header{"Content-Type": {"application/problem+json"}}, Body: []byte(`{"code":404}`)}
 
-	assert.Empty(t, Response{}.Match(got))
-	assert.Empty(t, Response{Status: 404, Body: `{ "code": 404 }`}.Match(got), "+json is JSON")
-	assert.Equal(t, []string{"status 404, want 200", `body {"code":404}, want {"code":200}`},
-		Response{Status: 200, Body: `{"code":200}`}.Match(got))
-	assert.Equal(t, []string{"the expected body is not JSON: unexpected end of JSON input"},
-		Response{Body: `{`}.Match(got))
+	assert.True(t, Response{}.Assert(t, got))
+	assert.True(t, Response{Status: 404, Body: `{ "code": 404 }`}.Assert(t, got), "+json is JSON")
+	assertFails(t, func(t testing.TB) bool { return Response{Status: 200, Body: `{"code":200}`}.Assert(t, got) },
+		"status of 404 (application/problem+json)", "expected: 200", "body of 404")
+	assertFails(t, func(t testing.TB) bool { return Response{Body: `{`}.Assert(t, got) }, "not valid json")
 }
 
 func TestRecorder(t *testing.T) {
@@ -122,14 +133,10 @@ func TestRecorder(t *testing.T) {
 	}))
 	assert.Len(t, rec.Requests(), 1)
 
-	f := &failures{T: t}
-	assert.False(t, rec.Sent(f, Request{Path: "/api/pets/1"}))
-	assert.Contains(t, f.text(), `request POST /api/pets?dry=1 (application/json) {"name":"rex"}:`)
-	assert.Contains(t, f.text(), `path "/api/pets", want "/api/pets/1"`)
-
-	f = &failures{T: t}
-	assert.False(t, NewRecorder(t).Sent(f, Request{Method: "GET", Path: "/x"}))
-	assert.Contains(t, f.text(), "no request received, want GET /x")
+	assertFails(t, func(t testing.TB) bool { return rec.Sent(t, Request{Path: "/api/pets/1"}) },
+		`path of POST /api/pets?dry=1 (application/json) {"name":"rex"}`, `"/api/pets/1"`)
+	assertFails(t, func(t testing.TB) bool { return NewRecorder(t).Sent(t, Request{Method: "GET", Path: "/x"}) },
+		"no request received, want GET /x")
 }
 
 // petParams and petHandlerFunc stand for a generated operation: its params and its handler func type.
@@ -205,39 +212,34 @@ func TestServer(t *testing.T) {
 		want  []string
 	}{
 		{"response", func(t testing.TB) bool { return srv.Serves(t, get("/pets/5"), Response{Status: 200}) },
-			[]string{"GET /pets/5: response 204:", "status 204, want 200"}},
+			[]string{"GET /pets/5: ", "status of 204", "expected: 200"}},
 		{"params", func(t testing.TB) bool {
 			return srv.Binds(t, get("/pets/5?verbose=false"), "GetPet",
 				map[string]any{"ID": 6, "Verbose": true, "Tags": []string{"a"}, "Nope": 1})
-		}, []string{"GetPet got params:", "ID: 5, want 6", "Verbose: false, want true", "Tags: [], want [a]", "no field Nope"}},
+		}, []string{"GET /pets/5?verbose=false: ", "field ID", "expected: 6", "field Verbose", "field Tags", "petParams has no field Nope"}},
 		{"nil and not nil", func(t testing.TB) bool {
 			return srv.Binds(t, get("/pets/5?verbose=true"), "GetPet", map[string]any{"Verbose": nil}) ||
 				srv.Binds(t, get("/pets/5"), "GetPet", map[string]any{"Verbose": true})
-		}, []string{"Verbose: true, want nil", "Verbose: nil, want true"}},
+		}, []string{"field Verbose: true, want nil", "field Verbose: nil, want true"}},
 		{"value does not fit", func(t testing.TB) bool {
 			return srv.Binds(t, get("/pets/5"), "GetPet", map[string]any{"ID": "five"})
-		}, []string{`ID: cannot use string "five" as int64`}},
+		}, []string{`field ID: cannot use string "five" as int64`}},
 		{"not reached", func(t testing.TB) bool { return srv.Binds(t, get("/pets/x"), "GetPet", nil) },
 			[]string{"GET /pets/x did not reach GetPet: response 400 (application/json)"}},
 		{"other stub", func(t testing.TB) bool { return srv.Binds(t, get("/pets/5"), "AddPet", nil) },
 			[]string{"did not reach AddPet"}},
 		{"not refused", func(t testing.TB) bool {
 			return srv.Refuses(t, get("/pets/5"), http.StatusBadRequest, ErrorIs(errors.ErrUnsupported))
-		}, []string{"GET /pets/5 reached GetPet, want it refused", "status 204, want 400", `want error is "unsupported operation"`}},
+		}, []string{"GET /pets/5 reached GetPet, want it refused", "status of 204", `want error is "unsupported operation"`}},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := &failures{T: t}
-			assert.False(t, tc.check(f))
-			for _, want := range tc.want {
-				assert.Contains(t, f.text(), want)
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { assertFails(t, tc.check, tc.want...) })
 	}
 }
 
-func TestFieldDiffs(t *testing.T) {
-	assert.Equal(t, []string{"no value"}, FieldDiffs(symbols.Entry{}, map[string]any{"ID": 1}))
+func TestAssertFields(t *testing.T) {
+	assertFails(t, func(t testing.TB) bool { return AssertFields(t, symbols.Entry{}, map[string]any{"ID": 1}) },
+		"has no value")
 
 	p := &petParams{ID: 5}
-	assert.Empty(t, FieldDiffs(symbols.ValueEntry(reflect.ValueOf(p)), map[string]any{"ID": int64(5)}), "through a pointer")
+	assert.True(t, AssertFields(t, symbols.ValueEntry(reflect.ValueOf(p)), map[string]any{"ID": int64(5)}), "through a pointer")
 }

@@ -66,14 +66,7 @@ func (r *Recorder) Sent(t testing.TB, want Request) bool {
 		return false
 	}
 
-	got := requests[len(requests)-1]
-	if diffs := want.Match(got); len(diffs) > 0 {
-		t.Errorf("gentesting: request %s:\n%s", got, formatDiffs(diffs))
-
-		return false
-	}
-
-	return true
+	return want.Assert(t, requests[len(requests)-1])
 }
 
 func (r *Recorder) serve(w http.ResponseWriter, req *http.Request) {
