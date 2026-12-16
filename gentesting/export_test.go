@@ -3,5 +3,7 @@
 
 package gentesting
 
+import "github.com/go-openapi/codegen/gentesting/internal/typeutil"
+
 // NormalizeTypeName exposes normalizeTypeName to the external tests.
-var NormalizeTypeName = normalizeTypeName
+var NormalizeTypeName = typeutil.NormalizeTypeName

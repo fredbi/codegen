@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package typeutil
 
 import (
 	"fmt"
@@ -57,7 +57,7 @@ func TestConvertWant(t *testing.T) {
 		{nil, reflect.TypeFor[int](), false},
 	} {
 		t.Run(fmt.Sprintf("%T(%v) to %s", tc.want, tc.want, tc.typ), func(t *testing.T) {
-			got, err := convertWant(tc.want, tc.typ, "")
+			got, err := ConvertWant(tc.want, tc.typ, "")
 			if !tc.ok {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), "cannot use")
@@ -71,7 +71,7 @@ func TestConvertWant(t *testing.T) {
 	}
 
 	t.Run("the error names the type and the value", func(t *testing.T) {
-		_, err := convertWant(-4, reflect.TypeFor[uint](), "")
+		_, err := ConvertWant(-4, reflect.TypeFor[uint](), "")
 		require.EqualError(t, err, "cannot use int -4 as uint")
 	})
 }
@@ -84,19 +84,19 @@ func TestEqualValues(t *testing.T) {
 	utc := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	paris := utc.In(time.FixedZone("CET", 3600))
 
-	assert.True(t, equalValues(reflect.ValueOf(withEqual{utc}), reflect.ValueOf(withEqual{paris})), "Equal method")
-	assert.True(t, equalValues(reflect.ValueOf(testStatus("a")), reflect.ValueOf(testStatus("a"))))
-	assert.False(t, equalValues(reflect.ValueOf(testStatus("a")), reflect.ValueOf(testStatus("b"))))
-	assert.True(t, equalValues(reflect.ValueOf([]string{"a"}), reflect.ValueOf([]string{"a"})), "DeepEqual")
-	assert.False(t, equalValues(reflect.ValueOf(map[string]int{"a": 1}), reflect.ValueOf(map[string]int{"a": 2})))
+	assert.True(t, EqualValues(reflect.ValueOf(withEqual{utc}), reflect.ValueOf(withEqual{paris})), "Equal method")
+	assert.True(t, EqualValues(reflect.ValueOf(testStatus("a")), reflect.ValueOf(testStatus("a"))))
+	assert.False(t, EqualValues(reflect.ValueOf(testStatus("a")), reflect.ValueOf(testStatus("b"))))
+	assert.True(t, EqualValues(reflect.ValueOf([]string{"a"}), reflect.ValueOf([]string{"a"})), "DeepEqual")
+	assert.False(t, EqualValues(reflect.ValueOf(map[string]int{"a": 1}), reflect.ValueOf(map[string]int{"a": 2})))
 }
 
 func TestTypeStringIn(t *testing.T) {
-	const local = "github.com/go-openapi/codegen/gentesting"
+	const local = "github.com/go-openapi/codegen/gentesting/internal/typeutil"
 	typ := reflect.TypeFor[func(*testStatus, time.Time) map[string]testDate]()
 
-	assert.Equal(t, "func(*testStatus, time.Time) map[string]testDate", typeStringIn(typ, local))
-	assert.True(t, matchesType("func(*testStatus, time.Time) map[string]testDate", typ, local))
-	assert.True(t, matchesType(typeString(typ), typ, local), "full paths match too")
-	assert.False(t, matchesType("func(*testStatus, time.Time) map[string]testDate", typ, ""), "no local package")
+	assert.Equal(t, "func(*testStatus, time.Time) map[string]testDate", TypeStringIn(typ, local))
+	assert.True(t, MatchesType("func(*testStatus, time.Time) map[string]testDate", typ, local))
+	assert.True(t, MatchesType(TypeString(typ), typ, local), "full paths match too")
+	assert.False(t, MatchesType("func(*testStatus, time.Time) map[string]testDate", typ, ""), "no local package")
 }

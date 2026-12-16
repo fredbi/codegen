@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/go-openapi/codegen/gentesting/internal/typeutil"
 )
 
 // MethodOption configures [Type.HasMethod] and [Type.Implements].
@@ -54,9 +56,9 @@ func (c *Type) HasMethod(t testing.TB, name, signature string, opts ...MethodOpt
 		return false
 	}
 
-	if !matchesType(signature, got, c.entry.symbol.PkgPath) {
+	if !typeutil.MatchesType(signature, got, c.entry.symbol.PkgPath) {
 		t.Errorf("gentesting: method %s.%s has type %s, want %s",
-			c.entry.symbol, name, typeStringIn(got, c.entry.symbol.PkgPath), signature)
+			c.entry.symbol, name, typeutil.TypeStringIn(got, c.entry.symbol.PkgPath), signature)
 
 		return false
 	}
@@ -75,7 +77,7 @@ func (c *Type) HasMethodType(t testing.TB, name string, signature reflect.Type, 
 
 	if got != signature {
 		t.Errorf("gentesting: method %s.%s has type %s, want %s",
-			c.entry.symbol, name, typeString(got), typeString(signature))
+			c.entry.symbol, name, typeutil.TypeString(got), typeutil.TypeString(signature))
 
 		return false
 	}
@@ -110,12 +112,12 @@ func (c *Type) Implements(t testing.TB, iface reflect.Type, opts ...MethodOption
 
 	if o.byValue && reflect.PointerTo(typ).Implements(iface) {
 		t.Errorf("gentesting: %s does not implement %s: only *%s does",
-			c.entry.symbol, typeString(iface), c.entry.symbol.Name)
+			c.entry.symbol, typeutil.TypeString(iface), c.entry.symbol.Name)
 
 		return false
 	}
 
-	t.Errorf("gentesting: %s does not implement %s", c.entry.symbol, typeString(iface))
+	t.Errorf("gentesting: %s does not implement %s", c.entry.symbol, typeutil.TypeString(iface))
 
 	return false
 }
@@ -130,9 +132,9 @@ func (c *Type) HasField(t testing.TB, name, typ string) bool {
 		return false
 	}
 
-	if !matchesType(typ, sf.Type, c.entry.symbol.PkgPath) {
+	if !typeutil.MatchesType(typ, sf.Type, c.entry.symbol.PkgPath) {
 		t.Errorf("gentesting: field %s.%s has type %s, want %s",
-			c.entry.symbol, name, typeStringIn(sf.Type, c.entry.symbol.PkgPath), typ)
+			c.entry.symbol, name, typeutil.TypeStringIn(sf.Type, c.entry.symbol.PkgPath), typ)
 
 		return false
 	}
@@ -150,7 +152,7 @@ func (c *Type) HasFieldType(t testing.TB, name string, typ reflect.Type) bool {
 	}
 
 	if sf.Type != typ {
-		t.Errorf("gentesting: field %s.%s has type %s, want %s", c.entry.symbol, name, typeString(sf.Type), typeOrNil(typ))
+		t.Errorf("gentesting: field %s.%s has type %s, want %s", c.entry.symbol, name, typeutil.TypeString(sf.Type), typeOrNil(typ))
 
 		return false
 	}
@@ -319,5 +321,5 @@ func typeOrNil(t reflect.Type) string {
 		return "<nil>"
 	}
 
-	return typeString(t)
+	return typeutil.TypeString(t)
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package typeutil
 
 import (
 	"fmt"
@@ -9,20 +9,20 @@ import (
 	"reflect"
 )
 
-// convertWant converts want to the type typ, the type of the symbol under test.
+// ConvertWant converts want to the type typ, the type of the symbol under test.
 //
 // It follows the Go conversion rules, with three restrictions: a number converts only without loss
 // (-4 fails a uint, 300 a uint8, 1.5 an int), a number never converts to a string, and nothing is parsed
 // ("2026-01-01" does not convert to a date type). nil converts to the zero value of a type that can be nil.
 //
 // The error describes why want does not fit typ, as "cannot use int -4 as uint".
-func convertWant(want any, typ reflect.Type, local string) (reflect.Value, error) {
+func ConvertWant(want any, typ reflect.Type, local string) (reflect.Value, error) {
 	if want == nil {
 		if canBeNil(typ) {
 			return reflect.Zero(typ), nil
 		}
 
-		return reflect.Value{}, fmt.Errorf("cannot use nil as %s", typeStringIn(typ, local))
+		return reflect.Value{}, fmt.Errorf("cannot use nil as %s", TypeStringIn(typ, local))
 	}
 
 	v := reflect.ValueOf(want)
@@ -31,7 +31,7 @@ func convertWant(want any, typ reflect.Type, local string) (reflect.Value, error
 	}
 
 	cannot := func() error {
-		return fmt.Errorf("cannot use %s %s as %s", typeStringIn(v.Type(), local), formatValue(v), typeStringIn(typ, local))
+		return fmt.Errorf("cannot use %s %s as %s", TypeStringIn(v.Type(), local), FormatValue(v), TypeStringIn(typ, local))
 	}
 
 	switch {
@@ -121,11 +121,11 @@ func fitsUint(v reflect.Value, typ reflect.Type) bool {
 	}
 }
 
-// equalValues reports whether got equals want, both of type typ.
+// EqualValues reports whether got equals want, both of type typ.
 //
 // It calls the method Equal(T) bool of typ when there is one, as for time.Time, then compares with ==
 // when typ is comparable, and falls back to [reflect.DeepEqual].
-func equalValues(got, want reflect.Value) bool {
+func EqualValues(got, want reflect.Value) bool {
 	typ := got.Type()
 	if typ.Kind() == reflect.Interface {
 		return reflect.DeepEqual(got.Interface(), want.Interface())
@@ -145,8 +145,8 @@ func equalValues(got, want reflect.Value) bool {
 	return reflect.DeepEqual(got.Interface(), want.Interface())
 }
 
-// formatValue writes a value for a failure message: strings quoted, everything else with %v.
-func formatValue(v reflect.Value) string {
+// FormatValue writes a value for a failure message: strings quoted, everything else with %v.
+func FormatValue(v reflect.Value) string {
 	if !v.IsValid() {
 		return "<nil>"
 	}

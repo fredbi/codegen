@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sort"
 	"testing"
+
+	"github.com/go-openapi/codegen/gentesting/internal/typeutil"
 )
 
 // Exports checks the exported symbols of a generated package: which types, constants, variables and functions
@@ -160,8 +162,8 @@ func (x *Exports) hasNamed(t testing.TB, name string, kind SymbolKind, typ strin
 		return false
 	}
 
-	if !matchesType(typ, e.rtype, x.local()) {
-		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.symbol, typeStringIn(e.rtype, x.local()), typ)
+	if !typeutil.MatchesType(typ, e.rtype, x.local()) {
+		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.symbol, typeutil.TypeStringIn(e.rtype, x.local()), typ)
 
 		return false
 	}
@@ -178,7 +180,7 @@ func (x *Exports) hasTyped(t testing.TB, name string, kind SymbolKind, typ refle
 	}
 
 	if e.rtype != typ {
-		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.symbol, typeString(e.rtype), typeOrNil(typ))
+		t.Errorf("gentesting: %s %s has type %s, want %s", kind, e.symbol, typeutil.TypeString(e.rtype), typeOrNil(typ))
 
 		return false
 	}
@@ -201,15 +203,15 @@ func (x *Exports) equals(t testing.TB, name string, kind SymbolKind, want any) b
 func (x *Exports) holds(t testing.TB, e Entry, want any) bool {
 	t.Helper()
 
-	w, err := convertWant(want, e.rtype, x.local())
+	w, err := typeutil.ConvertWant(want, e.rtype, x.local())
 	if err != nil {
 		t.Errorf("gentesting: %s %s: %v", e.symbol.Kind, e.symbol, err)
 
 		return false
 	}
 
-	if !equalValues(e.rvalue, w) {
-		t.Errorf("gentesting: %s = %s, want %s", e.symbol, formatValue(e.rvalue), formatValue(w))
+	if !typeutil.EqualValues(e.rvalue, w) {
+		t.Errorf("gentesting: %s = %s, want %s", e.symbol, typeutil.FormatValue(e.rvalue), typeutil.FormatValue(w))
 
 		return false
 	}
@@ -237,7 +239,7 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 		}
 
 		e, _ := x.pkg.lookup(s.Name, kind)
-		if e.IsValid() && matchesType(typ, e.rtype, x.local()) {
+		if e.IsValid() && typeutil.MatchesType(typ, e.rtype, x.local()) {
 			declared = append(declared, e)
 		}
 	}
@@ -252,13 +254,13 @@ func (x *Exports) enum(t testing.TB, pattern, typ string, kind SymbolKind, value
 	for _, e := range declared {
 		if e.rtype.Kind() == reflect.Interface || !e.rtype.Comparable() {
 			t.Errorf("gentesting: enum %s: %s is an interface or not comparable; check it with Package.Const or Package.Var",
-				name, typeStringIn(e.rtype, x.local()))
+				name, typeutil.TypeStringIn(e.rtype, x.local()))
 
 			return false
 		}
 
 		if _, listed := values[e.symbol.Name]; !listed {
-			t.Errorf("gentesting: enum %s: unexpected %s %s = %s", name, kind, e.symbol.Name, formatValue(e.rvalue))
+			t.Errorf("gentesting: enum %s: unexpected %s %s = %s", name, kind, e.symbol.Name, typeutil.FormatValue(e.rvalue))
 			ok = false
 		}
 	}
@@ -304,7 +306,7 @@ func (x *Exports) missing(t testing.TB, enum string, kind SymbolKind, name strin
 	case !e.IsValid():
 		t.Errorf("gentesting: enum %s: %s %s cannot be loaded from the plugin", enum, kind, e.symbol)
 	default:
-		t.Errorf("gentesting: enum %s: %s %s has type %s", enum, kind, e.symbol, typeStringIn(e.rtype, x.local()))
+		t.Errorf("gentesting: enum %s: %s %s has type %s", enum, kind, e.symbol, typeutil.TypeStringIn(e.rtype, x.local()))
 	}
 
 	return false
