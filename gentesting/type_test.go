@@ -21,6 +21,7 @@ func TestTypeContract(t *testing.T) {
 	status := gentesting.NewType(lookup(t, pkg, "Status"))
 	base := gentesting.NewType(lookup(t, pkg, "BaseType"))
 	notType := gentesting.NewType(lookup(t, pkg, "Sum"))
+	composed := gentesting.NewType(lookup(t, pkg, "ComposedModel"))
 
 	t.Run("holds", func(t *testing.T) {
 		assert.True(t, model.HasMethod(t, "Validate", "func(context.Context) error"), "pointer receiver")
@@ -32,6 +33,14 @@ func TestTypeContract(t *testing.T) {
 		assert.True(t, model.Implements(t, reflect.TypeFor[encoding.BinaryMarshaler](), gentesting.ByValue()))
 		assert.True(t, status.Implements(t, reflect.TypeFor[fmt.Stringer](), gentesting.ByValue()))
 		assert.True(t, base.HasMethod(t, "ModelKind", "func() ModelKind"), "interface type")
+
+		assert.True(t, model.HasField(t, "A", "IntegerCollection"))
+		assert.True(t, model.HasField(t, "D", "example.com/fixtures/generated/folder.SubModel"))
+		assert.True(t, model.HasFieldType(t, "C", reflect.TypeFor[*string]()))
+		assert.True(t, composed.HasField(t, "B", "string"), "promoted field")
+		assert.True(t, model.HasTag(t, "A", "json", "a,omitempty"))
+		assert.True(t, model.HasTagOption(t, "A", "json", "omitempty"))
+		assert.True(t, composed.HasTag(t, "B", "json", "b,omitempty"), "tag of a promoted field")
 	})
 
 	for _, tc := range []struct {
@@ -58,6 +67,22 @@ func TestTypeContract(t *testing.T) {
 			"string is not an interface type"},
 		{"not a type", func(t testing.TB) bool { return notType.HasMethod(t, "String", "func() string") },
 			generated + ".Sum is not a type with a value"},
+		{"not a struct", func(t testing.TB) bool { return status.HasField(t, "X", "int") }, generated + ".Status is not a struct"},
+		{"no field", func(t testing.TB) bool { return model.HasField(t, "Z", "int") }, generated + ".Model has no field Z"},
+		{"unexported field", func(t testing.TB) bool { return model.HasField(t, "isDefined", "bool") },
+			generated + ".Model has no field isDefined"},
+		{"field type", func(t testing.TB) bool { return model.HasField(t, "C", "string") },
+			"field " + generated + ".Model.C has type *string, want string"},
+		{"field reflect type", func(t testing.TB) bool { return model.HasFieldType(t, "C", reflect.TypeFor[string]()) },
+			"field " + generated + ".Model.C has type *string, want string"},
+		{"no tag key", func(t testing.TB) bool { return model.HasTag(t, "A", "xml", "a") },
+			"field " + generated + ".Model.A has no xml tag"},
+		{"tag value", func(t testing.TB) bool { return model.HasTag(t, "D", "json", "d,omitempty") },
+			"field " + generated + `.Model.D has tag json:"d", want json:"d,omitempty"`},
+		{"tag option", func(t testing.TB) bool { return model.HasTagOption(t, "D", "json", "omitempty") },
+			"field " + generated + `.Model.D has tag json:"d", want option omitempty`},
+		{"the name is not an option", func(t testing.TB) bool { return model.HasTagOption(t, "A", "json", "a") },
+			`want option a`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := &recorder{T: t}
