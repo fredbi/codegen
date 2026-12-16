@@ -56,9 +56,9 @@ func (c *Type) HasMethod(t testing.TB, name, signature string, opts ...MethodOpt
 		return false
 	}
 
-	if !typeutil.MatchesType(signature, got, c.entry.symbol.PkgPath) {
+	if !typeutil.MatchesType(signature, got, c.entry.Symbol().PkgPath) {
 		t.Errorf("gentesting: method %s.%s has type %s, want %s",
-			c.entry.symbol, name, typeutil.TypeStringIn(got, c.entry.symbol.PkgPath), signature)
+			c.entry.Symbol(), name, typeutil.TypeStringIn(got, c.entry.Symbol().PkgPath), signature)
 
 		return false
 	}
@@ -77,7 +77,7 @@ func (c *Type) HasMethodType(t testing.TB, name string, signature reflect.Type, 
 
 	if got != signature {
 		t.Errorf("gentesting: method %s.%s has type %s, want %s",
-			c.entry.symbol, name, typeutil.TypeString(got), typeutil.TypeString(signature))
+			c.entry.Symbol(), name, typeutil.TypeString(got), typeutil.TypeString(signature))
 
 		return false
 	}
@@ -101,7 +101,7 @@ func (c *Type) Implements(t testing.TB, iface reflect.Type, opts ...MethodOption
 	}
 
 	o := methodOptionsOf(opts)
-	typ := c.entry.rtype
+	typ := c.entry.Type()
 	if typ.Implements(iface) {
 		return true
 	}
@@ -112,12 +112,12 @@ func (c *Type) Implements(t testing.TB, iface reflect.Type, opts ...MethodOption
 
 	if o.byValue && reflect.PointerTo(typ).Implements(iface) {
 		t.Errorf("gentesting: %s does not implement %s: only *%s does",
-			c.entry.symbol, typeutil.TypeString(iface), c.entry.symbol.Name)
+			c.entry.Symbol(), typeutil.TypeString(iface), c.entry.Symbol().Name)
 
 		return false
 	}
 
-	t.Errorf("gentesting: %s does not implement %s", c.entry.symbol, typeutil.TypeString(iface))
+	t.Errorf("gentesting: %s does not implement %s", c.entry.Symbol(), typeutil.TypeString(iface))
 
 	return false
 }
@@ -127,14 +127,14 @@ func (c *Type) Implements(t testing.TB, iface reflect.Type, opts ...MethodOption
 func (c *Type) HasField(t testing.TB, name, typ string) bool {
 	t.Helper()
 
-	sf, ok := c.field(t, name)
+	f, ok := c.field(t, name)
 	if !ok {
 		return false
 	}
 
-	if !typeutil.MatchesType(typ, sf.Type, c.entry.symbol.PkgPath) {
+	if !typeutil.MatchesType(typ, f.Type(), c.entry.Symbol().PkgPath) {
 		t.Errorf("gentesting: field %s.%s has type %s, want %s",
-			c.entry.symbol, name, typeutil.TypeStringIn(sf.Type, c.entry.symbol.PkgPath), typ)
+			c.entry.Symbol(), name, typeutil.TypeStringIn(f.Type(), c.entry.Symbol().PkgPath), typ)
 
 		return false
 	}
@@ -146,13 +146,13 @@ func (c *Type) HasField(t testing.TB, name, typ string) bool {
 func (c *Type) HasFieldType(t testing.TB, name string, typ reflect.Type) bool {
 	t.Helper()
 
-	sf, ok := c.field(t, name)
+	f, ok := c.field(t, name)
 	if !ok {
 		return false
 	}
 
-	if sf.Type != typ {
-		t.Errorf("gentesting: field %s.%s has type %s, want %s", c.entry.symbol, name, typeutil.TypeString(sf.Type), typeOrNil(typ))
+	if f.Type() != typ {
+		t.Errorf("gentesting: field %s.%s has type %s, want %s", c.entry.Symbol(), name, typeutil.TypeString(f.Type()), typeOrNil(typ))
 
 		return false
 	}
@@ -171,7 +171,7 @@ func (c *Type) HasTag(t testing.TB, field, key, want string) bool {
 	}
 
 	if got != want {
-		t.Errorf("gentesting: field %s.%s has tag %s:%q, want %s:%q", c.entry.symbol, field, key, got, key, want)
+		t.Errorf("gentesting: field %s.%s has tag %s:%q, want %s:%q", c.entry.Symbol(), field, key, got, key, want)
 
 		return false
 	}
@@ -191,7 +191,7 @@ func (c *Type) HasTagOption(t testing.TB, field, key, option string) bool {
 
 	_, opts, _ := strings.Cut(got, ",")
 	if !slices.Contains(strings.Split(opts, ","), option) {
-		t.Errorf("gentesting: field %s.%s has tag %s:%q, want option %s", c.entry.symbol, field, key, got, option)
+		t.Errorf("gentesting: field %s.%s has tag %s:%q, want option %s", c.entry.Symbol(), field, key, got, option)
 
 		return false
 	}
@@ -200,41 +200,41 @@ func (c *Type) HasTagOption(t testing.TB, field, key, option string) bool {
 }
 
 // field returns the exported field name of the struct type, or fails t.
-func (c *Type) field(t testing.TB, name string) (reflect.StructField, bool) {
+func (c *Type) field(t testing.TB, name string) (Entry, bool) {
 	t.Helper()
 
 	if !c.isType(t) {
-		return reflect.StructField{}, false
+		return Entry{}, false
 	}
 
 	if !c.entry.IsStruct() {
-		t.Errorf("gentesting: %s is not a struct", c.entry.symbol)
+		t.Errorf("gentesting: %s is not a struct", c.entry.Symbol())
 
-		return reflect.StructField{}, false
+		return Entry{}, false
 	}
 
-	sf, ok := c.entry.structField(name)
+	f, ok := c.entry.Field(name)
 	if !ok {
-		t.Errorf("gentesting: %s has no field %s", c.entry.symbol, name)
+		t.Errorf("gentesting: %s has no field %s", c.entry.Symbol(), name)
 
-		return reflect.StructField{}, false
+		return Entry{}, false
 	}
 
-	return sf, true
+	return f, true
 }
 
 // tag returns the value of key in the struct tag of the field name, or fails t when the field or the key is missing.
 func (c *Type) tag(t testing.TB, field, key string) (string, bool) {
 	t.Helper()
 
-	sf, ok := c.field(t, field)
+	f, ok := c.field(t, field)
 	if !ok {
 		return "", false
 	}
 
-	got, ok := sf.Tag.Lookup(key)
+	got, ok := f.Tag().Lookup(key)
 	if !ok {
-		t.Errorf("gentesting: field %s.%s has no %s tag", c.entry.symbol, field, key)
+		t.Errorf("gentesting: field %s.%s has no %s tag", c.entry.Symbol(), field, key)
 
 		return "", false
 	}
@@ -251,7 +251,7 @@ func (c *Type) method(t testing.TB, name string, opts []MethodOption) (reflect.T
 	}
 
 	o := methodOptionsOf(opts)
-	typ := c.entry.rtype
+	typ := c.entry.Type()
 
 	if m, ok := typ.MethodByName(name); ok {
 		return methodSignature(m, typ), true
@@ -260,7 +260,7 @@ func (c *Type) method(t testing.TB, name string, opts []MethodOption) (reflect.T
 	if typ.Kind() != reflect.Interface {
 		if m, ok := reflect.PointerTo(typ).MethodByName(name); ok {
 			if o.byValue {
-				t.Errorf("gentesting: method %s.%s has a pointer receiver, want it on the value", c.entry.symbol, name)
+				t.Errorf("gentesting: method %s.%s has a pointer receiver, want it on the value", c.entry.Symbol(), name)
 
 				return nil, false
 			}
@@ -269,7 +269,7 @@ func (c *Type) method(t testing.TB, name string, opts []MethodOption) (reflect.T
 		}
 	}
 
-	t.Errorf("gentesting: %s has no method %s", c.entry.symbol, name)
+	t.Errorf("gentesting: %s has no method %s", c.entry.Symbol(), name)
 
 	return nil, false
 }
@@ -278,8 +278,8 @@ func (c *Type) method(t testing.TB, name string, opts []MethodOption) (reflect.T
 func (c *Type) isType(t testing.TB) bool {
 	t.Helper()
 
-	if c.entry.symbol.Kind != SymbolType || !c.entry.IsValid() {
-		t.Errorf("gentesting: %s is not a type with a value", c.entry.symbol)
+	if c.entry.Symbol().Kind != SymbolType || !c.entry.IsValid() {
+		t.Errorf("gentesting: %s is not a type with a value", c.entry.Symbol())
 
 		return false
 	}

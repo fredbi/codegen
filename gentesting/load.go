@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/go-openapi/codegen/gentesting/internal/symbols"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -60,24 +61,5 @@ func loadPackages(ctx context.Context, dir string, o options) ([]*Package, error
 }
 
 func newPackage(pkg *packages.Package) *Package {
-	p := &Package{
-		Path:   pkg.PkgPath,
-		Name:   pkg.Name,
-		Dir:    pkg.Dir,
-		Types:  pkg.Types,
-		byName: make(map[string]int),
-	}
-
-	scope := pkg.Types.Scope()
-	for _, name := range scope.Names() { // sorted
-		s, ok := symbolOf(scope.Lookup(name))
-		if !ok {
-			continue
-		}
-
-		p.byName[name] = len(p.symbols)
-		p.symbols = append(p.symbols, s)
-	}
-
-	return p
+	return symbols.NewPackage(pkg.Types, pkg.Dir)
 }

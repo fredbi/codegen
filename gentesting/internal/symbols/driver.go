@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package gentesting
+package symbols
 
 import (
 	"go/types"
@@ -10,7 +10,7 @@ import (
 	"slices"
 )
 
-// Driver gives access to the exported symbols of the packages loaded by [Build].
+// Driver gives access to the exported symbols of the packages a backend loaded.
 //
 // A Driver is safe for concurrent use. Entries for variables share the live variable of the plugin.
 type Driver struct {
@@ -18,7 +18,8 @@ type Driver struct {
 	byPath   map[string]*Package
 }
 
-func newDriver(pkgs []*Package) *Driver {
+// NewDriver returns a driver over pkgs, sorted by import path. A backend calls it once the packages hold their values.
+func NewDriver(pkgs []*Package) *Driver {
 	d := &Driver{
 		packages: pkgs,
 		byPath:   make(map[string]*Package, len(pkgs)),
@@ -42,7 +43,7 @@ func (d *Driver) Package(importPath string) (*Package, bool) {
 	return pkg, ok
 }
 
-// Package is a package loaded by [Build], with its exported symbols.
+// Package is a loaded package, with its exported symbols.
 type Package struct {
 	Path string // import path
 	Name string // package name
@@ -54,6 +55,38 @@ type Package struct {
 	symbols []Symbol
 	byName  map[string]int
 	values  map[string]any
+}
+
+// NewPackage returns the package tp, found in the directory dir, with its exported symbols indexed.
+//
+// The symbols have no value until the backend calls [Package.SetValues].
+func NewPackage(tp *types.Package, dir string) *Package {
+	p := &Package{
+		Path:   tp.Path(),
+		Name:   tp.Name(),
+		Dir:    dir,
+		Types:  tp,
+		byName: make(map[string]int),
+	}
+
+	scope := tp.Scope()
+	for _, name := range scope.Names() { // sorted
+		s, ok := SymbolOf(scope.Lookup(name))
+		if !ok {
+			continue
+		}
+
+		p.byName[name] = len(p.symbols)
+		p.symbols = append(p.symbols, s)
+	}
+
+	return p
+}
+
+// SetValues sets the values of the exported symbols, by name, as the backend loaded them:
+// a [reflect.Type] for a type, a pointer to a variable, the value of a constant or a function.
+func (p *Package) SetValues(values map[string]any) {
+	p.values = values
 }
 
 // Symbols iterates over the exported symbols of the package, sorted by name.
