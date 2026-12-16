@@ -129,7 +129,7 @@ func reexportable(obj types.Object) bool {
 
 // fitsDefault reports whether the untyped constant value v fits in its default type.
 func fitsDefault(v constant.Value, kind types.BasicKind) bool {
-	switch kind { //nolint:exhaustive // only the default types of untyped numeric constants can overflow
+	switch kind {
 	case types.Int:
 		i, exact := constant.Int64Val(constant.ToInt(v))
 		if !exact {

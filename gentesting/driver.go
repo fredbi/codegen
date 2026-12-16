@@ -115,7 +115,7 @@ func (p *Package) lookup(name string, kind SymbolKind) (Entry, bool) {
 	case SymbolVar:
 		e.rvalue = reflect.ValueOf(v).Elem()
 		e.rtype = e.rvalue.Type()
-	case SymbolConst, SymbolFunc, SymbolNone, SymbolField, SymbolMethod, SymbolValue:
+	default:
 		e.rvalue = reflect.ValueOf(v)
 		e.rtype = e.rvalue.Type()
 	}

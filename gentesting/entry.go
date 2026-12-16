@@ -120,7 +120,7 @@ func (e Entry) ElementType() (Entry, bool) {
 		return Entry{}, false
 	}
 
-	switch e.rtype.Kind() { //nolint:exhaustive // only these kinds have an element type
+	switch e.rtype.Kind() {
 	case reflect.Array, reflect.Chan, reflect.Map, reflect.Pointer, reflect.Slice:
 		return typeEntry(e.rtype.Elem()), true
 	default:

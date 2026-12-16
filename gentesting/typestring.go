@@ -32,7 +32,7 @@ func writeType(b *strings.Builder, t reflect.Type) {
 		return
 	}
 
-	switch t.Kind() { //nolint:exhaustive // every named kind returned above
+	switch t.Kind() {
 	case reflect.Pointer:
 		b.WriteByte('*')
 		writeType(b, t.Elem())
@@ -53,7 +53,7 @@ func writeType(b *strings.Builder, t reflect.Type) {
 			b.WriteString("<-chan ")
 		case reflect.SendDir:
 			b.WriteString("chan<- ")
-		case reflect.BothDir:
+		default: // reflect.BothDir
 			b.WriteString("chan ")
 		}
 		writeType(b, t.Elem())
