@@ -1,5 +1,5 @@
 > [!NOTE]
-> Last revision: 2026-12-16 (r5: checks on testify, gentest.Server and Reply; r4: actions 2 and 3 done, URL builders converted; r3: open questions 1 to 6 settled on the proposals; r2: RoundTrips over client and server; r1: proposal). Companion to [gentesting.md](gentesting.md), steps 7.2 to 7.4;
+> Last revision: 2026-12-26 (r6: both branches rebased, commit ids updated; r5: checks on testify, gentest.Server and Reply; r4: actions 2 and 3 done, URL builders converted; r3: open questions 1 to 6 settled on the proposals; r2: RoundTrips over client and server; r1: proposal). Companion to [gentesting.md](gentesting.md), steps 7.2 to 7.4;
 > builds on the layout of [gentesting-layout.md](gentesting-layout.md).
 
 # gentesting: contracts for generated servers and clients
@@ -203,8 +203,8 @@ Items 1 to 6 settled 2026-12-16: Fred took every proposal.
 ## Actions
 
 1. ✅ Fred settles the open questions
-2. ✅ `typeutil.AssignWant`, `Entry.SetField`, `SetFieldJSON`, `Elem` (codegen 0322604)
-3. ✅ `Request`, `Response`, matching rules, `Recorder`, `Stub`, `Server` (codegen 78e047d). Deviations:
+2. ✅ `typeutil.AssignWant`, `Entry.SetField`, `SetFieldJSON`, `Elem` (codegen 9aab1b1)
+3. ✅ `Request`, `Response`, matching rules, `Recorder`, `Stub`, `Server` (codegen d756129). Deviations:
    - `Server.Session(fn)` returns the stub calls made while `fn` runs; the round trip needs it to attribute calls
      to a client call that does not go through `Serve`.
    - `FieldDiffs(entry, want)` is exported: `Binds` uses it, and the client side will compare params and results
@@ -213,11 +213,11 @@ Items 1 to 6 settled 2026-12-16: Fred took every proposal.
    - coverage of the module 91.1% (`-coverpkg=./...`).
 4. 🚧 go-swagger `gentest`
    - ✅ `URL(t, pkg, "GetPetURL").With(...).WithBasePath(...).Builds(t, url)` / `.Fails(t, substr)` (go-swagger
-     2241ad7ab)
+     ab126e712)
    - ✅ testify/v2 in the checks (Fred, 2026-12-16): `Request.Assert`, `Response.Assert`, `AssertFields` replace
-     `Match` and `FieldDiffs`; failures carry "METHOD /path?query: " and point at the test line (codegen c0a9488)
+     `Match` and `FieldDiffs`; failures carry "METHOD /path?query: " and point at the test line (codegen 2bbc6ff)
    - ✅ `NewServer(t, drv, modulePath)`, `Replies(t, "GetPet", Reply("GetPetOK").WithPayload(json))`,
-     `Reply("GetPetDefault", 500)`, `.With(field, v)` for headers; no reply answers 501 (go-swagger a9dfae5ba,
+     `Reply("GetPetDefault", 500)`, `.With(field, v)` for headers; no reply answers 501 (go-swagger a7aa8174c,
      `TestServerContract` on todolist.allparams.yml). Default package names only (restapi, restapi/operations).
    - 📝 `Client`, then `RoundTrip`
 5. 🚧 conversions
@@ -228,8 +228,12 @@ Items 1 to 6 settled 2026-12-16: Fred took every proposal.
 
 ## Where we stopped (2026-12-16, evening)
 
+- Rebased 2026-12-26: codegen on master `4601395` (v0.0.13), plus `587f6a6` tidying gentesting's go.mod; go-swagger
+  on master `b73dde614`. go-swagger fixes folded in: `DiscardOutput` calls dropped (master removed the log output),
+  `analyzedSpec` reads `SwaggerJSON` as `[]byte` (master embeds swagger.json). Not pushed yet.
+  `ab126e712` (URL builders) still fails to build on its own: it calls `Request.Match`, gone since `2bbc6ff`.
 - Done: actions 2 and 3, `gentest.URL`, `gentest.Server` and `Reply`, checks on testify/v2. Not pushed:
-  codegen 0322604..c0a9488, go-swagger 2241ad7ab..a9dfae5ba.
+  codegen 9aab1b1..2bbc6ff, go-swagger ab126e712..a7aa8174c.
 - Next: `gentest.Client` against a `Recorder` (Call/With/Sends/Returns/Fails), then `RoundTrip`.
 - Fred's concerns to weigh before scaling the conversions:
   - Performance: each contract test generates, prepares and builds a plugin. `TestURLBuilderContract` (2 specs)

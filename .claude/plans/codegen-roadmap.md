@@ -124,7 +124,7 @@ Where things stand on 2026-12-09:
    2. ✅ module tagging settled: one tag per module and release (`v0.0.10`, `mangling/v0.0.10`, ...)
    3. ⏳ a README per package: `mangling`, `templates-repo`, `templates-repo/reports` have one; `formatting`,
       `funcmaps`, `genapp` do not
-   4. 📝 the README roadmap reads "`genapp`: stable API. No immediate plans"; #80 made that line stale
+   4. ✅ the README roadmap line on `genapp` names go-swagger as next user (squashed into `84d2873`, not merged yet)
 
 ## Actions
 
@@ -136,7 +136,7 @@ In priority order.
 3. 📝 🏁 **The corpus fixture**, shared by two plans: a determinism test and a golden naming/dependency test in
    [templates-repo-v2.md](templates-repo-v2.md), and the analyser numbers in
    [templates-repo-document.md](templates-repo-document.md)
-4. 📝 📚 READMEs for `formatting`, `funcmaps`, `genapp`, and the stale `genapp` line in the README roadmap
+4. 📝 📚 READMEs for `formatting`, `funcmaps`, `genapp`
 5. 🔍 Settle the deconflicters scope model ([deconflicters-package.md](deconflicters-package.md), action 1), after
    re-reading go-swagger's `pkgnames`
 6. 🔍 Decide when stream 3 starts. It is the largest piece of work, and go-swagger spends most of its test upkeep on
